@@ -459,8 +459,9 @@ Dos variables existen por duplicado en tablas distintas y coinciden
 `censo2022_hogar_indicadores_radio.h_total` para hogares (misma tabla que el
 resto de las variables de hogar, evita un join extra).
 
-**Estratificación queda descartada como fuente de edad**: su `p_total` cubre
-823 de los 1.084 radios (83,6% de la población del partido). Sus ~30 columnas
+**Estratificación queda descartada como fuente de edad**: tiene dato para 823
+de los 1.084 radios, y su propio `p_total` suma 552.456 habitantes (83,6% de
+los 660.569 del censo). Sus ~30 columnas
 de grupo de edad se superponen con las de `personas` —que cubre el 100%— con
 cortes distintos. Se usa únicamente para `segmento`/`e` como atributo
 heredado.

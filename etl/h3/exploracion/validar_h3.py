@@ -8,14 +8,9 @@ Que valida, en orden:
   3. Distribucion real de area (h3_cell_area) sobre esas celdas -- confirma
      que se usa el area real (H3 no es equiarea, +-30%) y no una constante.
   4. Ausencia de pentagonos en el area de interes (h3_is_pentagon).
-  5. Exporta GeoJSON para inspeccion visual en QGIS: la grilla H3 (resolucion
-     base, generada en memoria -- este script no persiste nada en la base),
-     el rollup a la resolucion inmediata superior, y (si esta disponible)
-     overture.v_grilla_hexagonal_poblacion como tercer punto de referencia.
-     NOTA: esa vista hoy lee de feat.h3_population (D11 de ARQUITECTURA_H3.md),
-     no de una grilla independiente de 92 m -- util igual como tercera capa
-     visual, pero ya no es un punto de comparacion metodologicamente distinto
-     de la grilla H3.
+  5. Exporta GeoJSON a data/static/ para inspeccion visual en QGIS: la grilla
+     H3 (resolucion base, generada en memoria -- este script no persiste nada
+     en la base) y el rollup a la resolucion inmediata superior.
 
 Uso:
     python etl/h3/exploracion/validar_h3.py
@@ -28,7 +23,6 @@ import sys
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../")))
 
 from sqlalchemy import text
-from sqlalchemy.exc import ProgrammingError
 
 import config
 from database.connection.database import get_engine
@@ -39,7 +33,6 @@ PUNTO_PRUEBA_LON = -57.55
 PUNTO_PRUEBA_LAT = -38.0
 
 GRID_GEOJSON_PATH = config.STATIC_DIR / f"h3_grid_validacion_res{config.H3_RESOLUCION_BASE}.geojson"
-GRILLA_92M_GEOJSON_PATH = config.STATIC_DIR / "grilla_92m_actual.geojson"
 
 
 def validar_extension_responde(conn):
@@ -183,57 +176,16 @@ def exportar_grilla_h3_geojson(conn):
     print(f"  Escrito: {GRID_GEOJSON_PATH}\n")
 
 
-def exportar_grilla_92m_geojson(conn):
-    print("=" * 70)
-    print("5b. Export GeoJSON -- grilla de 92 m actual (para comparar)")
-    print("=" * 70)
-    try:
-        row = conn.execute(
-            text(
-                """
-                SELECT json_build_object(
-                    'type', 'FeatureCollection',
-                    'features', json_agg(
-                        json_build_object(
-                            'type', 'Feature',
-                            'geometry', ST_AsGeoJSON(geom)::json,
-                            'properties', json_build_object(
-                                'hex_id', hex_id,
-                                'poblacion_estimada', poblacion_estimada,
-                                'edificios', edificios
-                            )
-                        )
-                    )
-                ) AS fc
-                FROM overture.v_grilla_hexagonal_poblacion
-                """
-            )
-        ).one()
-    except ProgrammingError:
-        conn.rollback()
-        print(
-            "  overture.v_grilla_hexagonal_poblacion no existe todavia -- "
-            "corre bash scripts/build_all.sh (o al menos el pipeline hasta "
-            "el paso 06) antes de pedir esta comparacion.\n"
-        )
-        return
-
-    config.STATIC_DIR.mkdir(parents=True, exist_ok=True)
-    with open(GRILLA_92M_GEOJSON_PATH, "w") as f:
-        json.dump(row.fc, f)
-    print(f"  Escrito: {GRILLA_92M_GEOJSON_PATH}\n")
-
-
 def exportar_rollup_res9_geojson(conn):
-    """Tercer punto de comparacion visual, ademas de la grilla H3 res base y la
-    grilla de 92 m actual: el rollup a la resolucion inmediata superior
+    """Segundo punto de comparacion visual, ademas de la grilla H3 res base: el
+    rollup a la resolucion inmediata superior
     (config.H3_RESOLUCIONES_ROLLUP[0], hoy 9), agrupando por
     h3_cell_to_parent -- exactamente la opcion que D2 de ARQUITECTURA_H3.md
     deja disponible "sin recalcular nada" si la resolucion base no convence
     visualmente para la capa de QGIS."""
     res_rollup = config.H3_RESOLUCIONES_ROLLUP[0]
     print("=" * 70)
-    print(f"5c. Export GeoJSON -- rollup a res {res_rollup} (tercer punto de comparacion)")
+    print(f"5b. Export GeoJSON -- rollup a res {res_rollup} (segundo punto de comparacion)")
     print("=" * 70)
 
     row = conn.execute(
@@ -279,7 +231,6 @@ def main():
         validar_areas(conn)
         validar_pentagonos(conn)
         exportar_grilla_h3_geojson(conn)
-        exportar_grilla_92m_geojson(conn)
         exportar_rollup_res9_geojson(conn)
         # TEMP TABLE se descarta sola al cerrar la conexion -- no hace falta
         # DROP explicito, y no se hizo ningun commit: este script no escribe

@@ -21,7 +21,8 @@ Novedades de la comunidad en
 | Celdas H3 res 10 con población | 25.083 |
 | Variables censales estimadas por celda | 98 |
 
-Los límites del método y de cada fuente están en `docs/LIMITACIONES.md`.
+Todas las cifras del build, generadas desde la base con `make metricas`, están en
+`docs/METRICAS.md`. Los límites del método y de cada fuente, en `docs/LIMITACIONES.md`.
 
 ## Cómo reproducirlo
 
@@ -41,7 +42,8 @@ carga INDEC, Overture y GBA, corre el pipeline y termina con `scripts/verify.py`
 Tarda unos 15–20 minutos. La primera vez compila la extensión H3 dentro de la
 imagen de Docker, así que el arranque demora unos minutos más.
 
-Otros comandos: `make verify`, `make pipeline` (re-corre el pipeline sobre la base
+Otros comandos: `make verify` (también controla que `docs/METRICAS.md` coincida con la
+base), `make metricas`, `make pipeline` (re-corre el pipeline sobre la base
 ya cargada), `make down`, `make clean` (borra la base). `make` solo los lista.
 
 Para desarrollar: `pip install -r requirements-dev.txt`, después `make test` y
@@ -66,7 +68,8 @@ docker-compose.yml   Postgres 18 + PostGIS 3.6 + H3
 data/                No se versiona: datos de entrada (ver data/README.md)
 database/            Modelos SQLAlchemy (geo, demo, overture, meta, h3, feat, dim) y setup de la base
   seeds/               Catalogos dim.* (JSON en seeds/data/, cargados por init_db.py)
-docs/                IMPLEMENTACION.md, DATOS_DEMOGRAFICOS.md, ARQUITECTURA_H3.md, ROADMAP_H3.md
+docs/                IMPLEMENTACION.md, DATOS_DEMOGRAFICOS.md, ARQUITECTURA_H3.md, ROADMAP_H3.md,
+                       METRICAS.md (generado con make metricas)
 etl/
   run_pipeline.py      Pipeline unico: filtro, Places, redistribucion, H3, censo, POIs, altura
   indec/               Geografia + censo + indicadores demograficos (run_all.py)

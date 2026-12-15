@@ -8,6 +8,10 @@
 #   docker compose down          (apaga, conserva los datos en el volumen)
 #   docker compose down -v       (apaga y BORRA los datos - hay que re-correr el ETL)
 
+# Nombre fijo del proyecto: los contenedores y el volumen son los mismos
+# aunque el repo se clone en una carpeta con otro nombre.
+name: radio-edificio
+
 services:
   db:
     # Imagen propia (docker/Dockerfile): postgis/postgis:18-3.6 + extension H3

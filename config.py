@@ -142,8 +142,8 @@ MARCOS_ZONAS_DEMO = [
 # se desincronizarian.
 #
 # Calibracion (ARQUITECTURA_H3.md, D2): res 10 tiene area media global de
-# 15.047 m2 (lado ~66 m); en Mar del Plata, por la latitud, el area real es
-# ~9.475 m2 (lado ~60 m). Res 9 (~7x mas grande) pierde el detalle de
+# 15.047 m2 (lado ~66 m); H3 no es equiarea, y en Mar del Plata el area real
+# medida es ~9.475 m2 (lado ~60 m). Res 9 (~7x mas grande) pierde el detalle de
 # manzana; res 11 (~7x mas chica) fragmenta edificios sin ganancia real.
 # Reversible: pasar a otra resolucion base es un UPDATE de una columna por
 # tabla fuente (funcion pura de lat/lon), no un rediseno.

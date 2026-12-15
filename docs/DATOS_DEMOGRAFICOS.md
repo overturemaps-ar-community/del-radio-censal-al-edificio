@@ -59,7 +59,9 @@ tres shapefiles de INDEC (`EstratificacionRadios_2022`, `EntornoUrbano_2022`,
 `UsoTransporte_2022`) usan una delimitación de radios censales más
 subdividida (y de universo más chico, ~52.000 radios nacionales) que
 `Censo2022.shp` (~66.400 radios nacionales), de donde salen los 1.084 radios
-de esta base. Los radios que faltan existen en el shapefile de origen pero con
+de esta base. El repo trae los shapefiles ya recortados al partido
+(`scripts/recortar_indec.py`); las cifras nacionales describen las
+descargas originales de INDEC. Los radios que faltan existen en el shapefile de origen pero con
 un `REDCODE` que no tiene contraparte en `Censo2022.shp` — ver el detalle en
 `docs/IMPLEMENTACION.md`, sección 9.
 

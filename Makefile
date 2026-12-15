@@ -1,9 +1,10 @@
-# Atajos del proyecto. Correr con el entorno virtual activado
-# (source venv/bin/activate). `make` sin argumentos lista los comandos.
+# Atajos del proyecto. `make` sin argumentos lista los comandos.
+# Usa el Python del entorno virtual (venv/) si existe, aunque no este activado;
+# si no, python3. Se puede forzar otro: make test PY=/ruta/a/python
 
-PY ?= python
+PY ?= $(if $(wildcard venv/bin/python),venv/bin/python,python3)
 
-.PHONY: help up down datos pipeline build verify test lint clean
+.PHONY: help up down datos pipeline build verify metricas test lint clean
 
 help:
 	@echo "make up        levanta Postgres + PostGIS + H3 (docker compose)"
@@ -12,6 +13,7 @@ help:
 	@echo "make build     build completo desde cero: base, datos, ETL, pipeline, verificacion"
 	@echo "make pipeline  re-corre solo el pipeline sobre la base ya cargada"
 	@echo "make verify    chequea la base (scripts/verify.py)"
+	@echo "make metricas  regenera docs/METRICAS.md desde la base"
 	@echo "make test      tests (los que usan la base se saltean si no esta levantada)"
 	@echo "make lint      lint con ruff"
 	@echo "make clean     apaga la base y BORRA su volumen"
@@ -26,7 +28,7 @@ datos:
 	bash scripts/descargar_datos.sh
 
 build:
-	bash scripts/build_all.sh
+	PY=$(PY) bash scripts/build_all.sh
 
 pipeline:
 	$(PY) etl/run_pipeline.py
@@ -34,12 +36,16 @@ pipeline:
 verify:
 	$(PY) scripts/verify.py
 	$(PY) database/seeds/verificar_dim.py
+	$(PY) scripts/metricas.py --check
+
+metricas:
+	$(PY) scripts/metricas.py
 
 test:
 	$(PY) -m pytest
 
 lint:
-	ruff check .
+	$(PY) -m ruff check .
 
 clean:
 	docker compose down -v

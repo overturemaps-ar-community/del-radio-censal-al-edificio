@@ -31,8 +31,9 @@ Release v1.0 del repo con `scripts/descargar_datos.sh` (ver `data/README.md`).
 ```
 del-radio-censal-al-edificio/
 ├── config.py                 Configuración de alcance, umbrales y parámetros del pipeline
+├── Makefile                  Atajos: build, verify, metricas, test, lint
 ├── docker-compose.yml        Postgres 18 + PostGIS 3.6 + H3 (puerto 5435)
-├── docs/                      Esta documentación
+├── docs/                      Esta documentación (METRICAS.md se genera con make metricas)
 ├── data/                      Datos de entrada (no versionados): raw_indec, overture_raw, gba_raw
 ├── database/
 │   ├── models/                geo, demo, overture, meta, h3, feat, dim
@@ -48,7 +49,8 @@ del-radio-censal-al-edificio/
 │   │   └── exploracion/            scripts de calibración (no son pasos del pipeline)
 │   └── h3/                     grilla H3, relaciones espaciales y features por celda
 │       └── exploracion/            validar_h3.py (no es un paso del pipeline)
-├── scripts/                   build_all.sh, verify.py, descargar_datos.sh, recortar_indec.py
+├── scripts/                   build_all.sh, verify.py, metricas.py, descargar_datos.sh, recortar_indec.py
+├── tests/                     pytest (catálogos, SQL generado, modelos; marca db contra la base)
 └── qgis/                       proyecto QGIS con las capas finales
 ```
 
@@ -192,7 +194,7 @@ vigente (474.521 edificios, 444.647 aptos):
 | **Excepción galpón alto** (`GALPON_PISOS_MIN` = 3) | Un edificio > 500 m² con 3+ pisos es una torre o complejo, no un galpón: se conserva | 1.117 recuperados (1.008 terminan aptos) |
 | POI institucional duro | Excluye siempre (hospital, escuela, gobierno, industria...) | 2.191 edificios |
 | **POI de comercio de planta baja** (`POI_COMERCIO_PISOS_MIN` = 2) | Excluye solo si el edificio tiene 2 pisos o menos; arriba puede haber vivienda | 1.434 con POI: 1.084 excluidos, **350 conservados** por altura |
-| Comercio genérico de 1 piso (solo con GBA) | Un local de 1 piso con POI comercial es casi seguro 100% comercial | 4.461 excluidos |
+| Comercio genérico de 1 piso (solo con GBA) | Un local de 1 piso con POI comercial es casi seguro 100% comercial | 4.411 excluidos (449.058 aptos antes de la regla → 444.647) |
 
 Las columnas de auditoría `galpon_recuperado_por_altura` y
 `tiene_poi_comercio_completo` quedan en `overture.buildings` y se ven en QGIS
@@ -436,6 +438,9 @@ compartido: se vincula a departamentos, no a radios.
 
 ## 10. Estado actual
 
+Resumen del build vigente. Todas las cifras, generadas desde la base:
+`docs/METRICAS.md`.
+
 | Métrica | Valor |
 |---|---|
 | Edificios en `overture.buildings` (tras conflation con GBA) | 474.521 |
@@ -448,7 +453,8 @@ compartido: se vincula a departamentos, no a radios.
 | Celdas con población > 0 (`metodo='edificios'`) | 25.083 (660.325 hab, 99,96%) |
 | Celdas con población > 0 (`metodo='areal_censal'`) | 153.859 (659.076 hab, 99,77%) |
 
-Pipeline completo (con GBA activado) del orden de 540-640 segundos.
+Pipeline completo (con GBA activado): entre 590 y 660 segundos en una MacBook
+Air con Apple Silicon; el build completo (`make build`), unos 15 minutos.
 
 
 ---

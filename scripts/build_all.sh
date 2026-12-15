@@ -14,6 +14,12 @@ set -euo pipefail
 
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
+# Python a usar: el de la variable PY si viene (el Makefile la pasa), si no el
+# del entorno virtual venv/ aunque no este activado, y si no python3.
+if [ -z "${PY:-}" ]; then
+  if [ -x venv/bin/python ]; then PY=venv/bin/python; else PY=python3; fi
+fi
+
 echo "=================================================================="
 echo "Build completo de Del radio censal al edificio"
 echo "=================================================================="
@@ -23,7 +29,7 @@ if [ ! -f .env ]; then
   exit 1
 fi
 
-USAR_GBA=$(python -c "import config; print(config.USAR_GBA)")
+USAR_GBA=$("$PY" -c "import config; print(config.USAR_GBA)")
 
 echo
 echo "[1/6] Levantando Postgres + PostGIS..."
@@ -42,7 +48,7 @@ echo "  base lista."
 
 echo
 echo "[2/6] Creando schemas y tablas..."
-python database/init_db.py
+"$PY" database/init_db.py
 
 echo
 echo "[3/6] Datos de entrada (INDEC, Overture, GBA)..."
@@ -51,29 +57,29 @@ bash scripts/descargar_datos.sh
 
 echo
 echo "[4/6] ETL INDEC (geografia + censo 2022 + indicadores demograficos)..."
-python etl/indec/run_all.py
+"$PY" etl/indec/run_all.py
 
 echo
 echo "[5/6] Descargando y cargando Overture (y GBA si config.USAR_GBA=True)..."
-python etl/overture/download_overture.py
-python etl/overture/load_overture.py
+"$PY" etl/overture/download_overture.py
+"$PY" etl/overture/load_overture.py
 if [ "$USAR_GBA" = "True" ]; then
   echo "  config.USAR_GBA=True -> descargando y cargando GlobalBuildingAtlas..."
-  python etl/gba/download_gba.py
-  python etl/gba/load_gba.py
+  "$PY" etl/gba/download_gba.py
+  "$PY" etl/gba/load_gba.py
 else
   echo "  config.USAR_GBA=False -> se omite GBA (pisos_estimados quedara en 1 para todos)."
 fi
 
 echo
 echo "[6/6] Corriendo pipeline dasimetrico..."
-python etl/run_pipeline.py
+"$PY" etl/run_pipeline.py
 
 echo
 echo "=================================================================="
 echo "Verificacion final:"
 echo "=================================================================="
-python scripts/verify.py
+"$PY" scripts/verify.py
 
 echo
 echo "Build completo."
