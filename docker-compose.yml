@@ -1,0 +1,68 @@
+# Infraestructura del proyecto "Del radio censal al edificio".
+#
+# Postgres 18 + PostGIS 3.6 + H3 en un contenedor propio, publicado en el
+# puerto 5435 de la maquina (configurable con POSTGRES_PORT en .env).
+#
+# Uso:
+#   docker compose up -d
+#   docker compose down          (apaga, conserva los datos en el volumen)
+#   docker compose down -v       (apaga y BORRA los datos - hay que re-correr el ETL)
+
+services:
+  db:
+    # Imagen propia (docker/Dockerfile): postgis/postgis:18-3.6 + extension H3
+    # (h3-pg) compilada encima. Ver docker/Dockerfile para el porque.
+    # El primer "docker compose up -d --build" compila h3-pg desde fuente y
+    # tarda unos minutos; las corridas siguientes usan la capa cacheada por
+    # Docker y arrancan al toque, salvo que se cambie el Dockerfile.
+    build:
+      context: ./docker
+      dockerfile: Dockerfile
+    container_name: radio-edificio-db
+    platform: linux/amd64
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      POSTGRES_USER: "${POSTGRES_USER:-postgres}"
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD}"
+      POSTGRES_DB: "${POSTGRES_DB:-overture_mdp}"
+    ports:
+      - "${POSTGRES_PORT:-5435}:5432"
+    volumes:
+      # OJO: a partir de la imagen postgis/postgis:18+, el punto de montaje
+      # correcto es /var/lib/postgresql (SIN /data al final). La propia
+      # imagen crea adentro una subcarpeta versionada (pg_ctlcluster style).
+      # Montar en .../data como en versiones anteriores hace que el
+      # entrypoint rechace arrancar. Ver:
+      # https://github.com/docker-library/postgres/pull/1259
+      - pgdata:/var/lib/postgresql
+    healthcheck:
+      # El ETL tarda varios minutos; sin healthcheck es facil lanzar los
+      # scripts antes de que Postgres termine de inicializar y que fallen
+      # con "connection refused" de forma confusa.
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres} -d ${POSTGRES_DB:-overture_mdp}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  pgadmin:
+    image: dpage/pgadmin4:latest
+    container_name: radio-edificio-pgadmin
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      PGADMIN_DEFAULT_EMAIL: "${PGADMIN_DEFAULT_EMAIL:-admin@example.com}"
+      PGADMIN_DEFAULT_PASSWORD: "${PGADMIN_DEFAULT_PASSWORD:-admin}"
+      PGADMIN_CONFIG_SERVER_MODE: "False"
+      PGADMIN_CONFIG_MASTER_PASSWORD_REQUIRED: "False"
+    ports:
+      - "${PGADMIN_PORT:-5481}:80"
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  pgdata:
+    name: radio-edificio-pgdata

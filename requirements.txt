@@ -1,0 +1,29 @@
+# Base de datos / ORM
+SQLAlchemy==2.0.44
+psycopg2-binary==2.9.11
+GeoAlchemy2==0.18.1
+python-dotenv==1.2.1
+
+# Geo / datos
+geopandas==1.1.1
+pandas==2.3.3
+numpy==2.2.6
+shapely==2.1.1
+
+# Overture: se consulta el release publico en S3 via DuckDB + extension spatial.
+# Es la via oficial recomendada por la documentacion de Overture y evita depender
+# del plugin GUI "GeoParquet Downloader" de QGIS (que no es scriptable ni
+# reproducible en otra maquina).
+duckdb==1.1.3
+
+# Dependencias transitivas, fijadas tal como se instalaron en el build de
+# referencia (15-dic-2026, Python 3.12, macOS arm64) para que la instalacion
+# sea reproducible.
+certifi==2026.11.20
+packaging==26.4
+pyogrio==0.13.0
+pyproj==3.8.0
+python-dateutil==4.0.0
+pytz==2026.6
+typing-extensions==4.16.0
+tzdata==2026.6

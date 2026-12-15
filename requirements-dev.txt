@@ -1,0 +1,4 @@
+# Herramientas de desarrollo: tests y lint (ver pyproject.toml).
+-r requirements.txt
+pytest==9.2.0
+ruff==0.17.7

@@ -1,0 +1,59 @@
+"""Descarga GBA (GlobalBuildingAtlas) para Mar del Plata a un parquet local.
+
+Se baja una sola vez; de ahi en mas se trabaja contra el archivo local, igual
+que con Overture. Fuente: GBA.LoD1 (Taylor Geospatial / Source Cooperative),
+CC BY-NC 4.0.
+
+Uso:
+    python etl/gba/download_gba.py
+"""
+
+import os
+import sys
+import time
+
+sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "../../")))
+
+import duckdb
+
+import config
+
+GBA_S3_PATH = "s3://us-west-2.opendata.source.coop/tge-labs/globalbuildingatlas-lod1/*.parquet"
+
+
+def main():
+    output_path = config.GBA_DIR / "gba_buildings_mardelplata.parquet"
+    config.GBA_DIR.mkdir(parents=True, exist_ok=True)
+
+    if output_path.exists():
+        print(f"{output_path.name} ya existe. Se omite (borrar para re-bajar).")
+        return
+
+    bbox = config.BBOX
+    con = duckdb.connect()
+    con.execute("INSTALL spatial; LOAD spatial;")
+    con.execute("INSTALL httpfs; LOAD httpfs;")
+    con.execute("SET s3_region='us-west-2';")
+
+    print("Descargando GBA para Mar del Plata (~7-8 min, escanea el bucket global)...")
+    start = time.time()
+
+    con.execute(f"""
+        COPY (
+            SELECT
+                id,
+                height,
+                geometry
+            FROM read_parquet('{GBA_S3_PATH}', filename=true, hive_partitioning=1)
+            WHERE bbox.xmin BETWEEN {bbox['xmin']} AND {bbox['xmax']}
+              AND bbox.ymin BETWEEN {bbox['ymin']} AND {bbox['ymax']}
+        ) TO '{output_path}' (FORMAT PARQUET);
+    """)
+
+    n = con.execute(f"SELECT count(*) FROM read_parquet('{output_path}')").fetchone()[0]
+    print(f"{n:,} edificios en {time.time() - start:.1f}s -> {output_path.name}")
+    con.close()
+
+
+if __name__ == "__main__":
+    main()

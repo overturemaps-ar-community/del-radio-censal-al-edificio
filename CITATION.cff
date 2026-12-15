@@ -1,0 +1,22 @@
+cff-version: 1.2.0
+message: "Si usás este proyecto, citalo así."
+title: "Del radio censal al edificio: población de Mar del Plata por edificio y por celda H3"
+abstract: >-
+  Mapeo dasimétrico de General Pueyrredón (Mar del Plata, Argentina): la
+  población del Censo 2022 (INDEC) se redistribuye sobre los edificios de
+  Overture Maps, con alturas de GlobalBuildingAtlas, y se agrega en una grilla
+  H3 de resolución 10. Presentado en el Overture Maps Argentina Community
+  Meetup 2026 (Tandil, 11 de septiembre de 2026).
+authors:
+  - family-names: "Di Lorenzo"
+    given-names: "Joaquín"
+version: "1.0.0"
+license: MIT
+repository-code: "https://github.com/JoaquinDiLorenzo/del-radio-censal-al-edificio"
+keywords:
+  - overture-maps
+  - dasymetric-mapping
+  - h3
+  - census
+  - postgis
+  - mar-del-plata

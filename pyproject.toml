@@ -1,0 +1,19 @@
+[project]
+name = "del-radio-censal-al-edificio"
+version = "1.0.0"
+description = "Población de Mar del Plata por edificio y por celda H3 (Overture Maps + GBA + INDEC)"
+requires-python = ">=3.11"
+license = "MIT"
+
+[tool.ruff]
+line-length = 120
+extend-exclude = ["data", "venv"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W"]
+# E501: hay SQL embebido en strings largos. E402: los scripts agregan la raiz
+# del repo a sys.path antes de importar los modulos del proyecto.
+ignore = ["E501", "E402"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

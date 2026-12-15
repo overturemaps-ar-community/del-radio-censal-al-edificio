@@ -1,0 +1,29 @@
+# Credenciales
+.env
+
+# Datos: no se versionan. Los de entrada se bajan del Release con
+# scripts/descargar_datos.sh; los demas los genera el pipeline o la exportacion web.
+data/*
+!data/README.md
+
+# Salidas del visor web (se generan con make web)
+web/data/
+
+# Python
+venv/
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+
+# QGIS
+*.qgz~
+*.qgs~
+qgis/*_attachments.zip
+
+# macOS / editores
+.DS_Store
+.vscode/
+.idea/

@@ -1,0 +1,173 @@
+"""Configuracion central del proyecto: rutas, alcance geografico y parametros del pipeline Overture/GBA."""
+
+import pathlib
+
+PROJECT_ROOT = pathlib.Path(__file__).parent
+DATA_DIR = PROJECT_ROOT / "data"
+INDEC_DIR = DATA_DIR / "raw_indec"
+OVERTURE_DIR = DATA_DIR / "overture_raw"
+STATIC_DIR = DATA_DIR / "static"
+
+
+def indec_path(filename: str) -> pathlib.Path:
+    """Ruta a un archivo dentro de data/raw_indec/."""
+    return INDEC_DIR / filename
+
+
+# Alcance geografico: General Pueyrredon (Mar del Plata)
+PROVINCIA_CODIGO = "06"
+PROVINCIA_NOMBRE = "Buenos Aires"
+
+DEPARTAMENTO_CODIGO = "06357"
+DEPARTAMENTO_NOMBRE = "General Pueyrredon"
+
+# Bounding box del partido en EPSG:4326, usado para acotar la descarga de Overture/GBA.
+BBOX = {
+    "xmin": -58.04637869376885,
+    "ymin": -38.244060972932175,
+    "xmax": -57.51739899926547,
+    "ymax": -37.70039941258891,
+}
+
+CRS_METRICO = "EPSG:32721"       # UTM 21S, para areas en m2
+CRS_GEOGRAFICO = "EPSG:4326"
+
+
+# Overture Maps
+OVERTURE_RELEASE = "2026-07-22.0"
+OVERTURE_S3_BASE = f"s3://overturemaps-us-west-2/release/{OVERTURE_RELEASE}"
+
+BUILDINGS_PARQUET = OVERTURE_DIR / "overture_buildings_mardelplata.parquet"
+PLACES_PARQUET = OVERTURE_DIR / "overture_places_mardelplata.parquet"
+
+
+# GlobalBuildingAtlas (GBA): altura de edificios estimada por satelite. Fuente secundaria y
+# opcional (aporta altura, que Overture Buildings no tiene). Licencia CC BY-NC 4.0.
+#
+# USAR_GBA controla si etl/run_pipeline.py integra el paso de altura (conflation + cruce de
+# altura + refinamiento por pisos) en la misma corrida del pipeline principal, o si corre solo
+# con los defaults (pisos_estimados=1 para todo edificio). Requiere que
+# etl/gba/download_gba.py + etl/gba/load_gba.py ya hayan corrido (build_all.sh lo hace
+# automaticamente si USAR_GBA=True).
+USAR_GBA = True
+
+GBA_DIR = DATA_DIR / "gba_raw"
+
+# GlobalBuildingAtlas no publica un release versionado como Overture
+# (OVERTURE_RELEASE) -- es un dataset estatico servido desde un bucket S3 sin
+# fecha de corte explicita en el propio parquet. Se deja un string fijo,
+# editable a mano, para registrar en meta.snapshot: no hay ningun campo del
+# que leerlo automaticamente como si pasa con OVERTURE_RELEASE.
+GBA_SOURCE_VERSION = "GlobalBuildingAtlas LoD1 (Taylor Geospatial / Source Cooperative), descarga ago-2026"
+
+GBA_HEIGHT_MIN_M = 2.5      # clamp minimo antes de convertir altura a pisos
+GBA_METERS_PER_FLOOR = 3.0
+
+# Umbral de conflation Overture x GBA: cobertura minima del area de un edificio GBA por la
+# union de Overture para no insertarlo como faltante.
+GBA_COBERTURA_THRESHOLD = 0.60
+
+
+# Filtro de ruido para el analisis dasimetrico (descarta footprints demasiado chicos o
+# grandes para representar vivienda) y peso de la redistribucion.
+AREA_MIN_M2 = 12.0
+AREA_MAX_M2 = 500.0
+
+# Excepcion "galpon alto" al filtro de area (etl/overture/01_area_y_filtro_ruido.sql):
+# un edificio con area_m2 > AREA_MAX_M2 se descarta como galpon/silo/ruido, EXCEPTO si
+# tiene GALPON_PISOS_MIN pisos estimados (GBA) o mas -- un footprint grande de pocas
+# plantas es compatible con un galpon, pero uno de varios pisos es casi siempre un
+# edificio real (torre, complejo) y se conserva como apto. Si USAR_GBA=False (o un
+# edificio no tiene match de altura), pisos_estimados queda en el default (1) y la
+# excepcion no aplica: comportamiento identico al filtro de area puro. Ver
+# docs/IMPLEMENTACION.md, seccion 5.1 "Auditoria del filtrado (falsos negativos)".
+GALPON_PISOS_MIN = 3
+
+# Tolerancia de matching espacial edificio<->POI en etl/overture/02_join_buildings_places.sql:
+# distancia maxima (en metros, medida sobre geography -- isotropica, no depende de la latitud)
+# para considerar que un POI de Overture Places "esta encima" de un edificio. Compensa el
+# desfasaje de geocodificacion entre el punto del POI y el footprint del edificio.
+#
+# Calibrado con la distribucion real de distancias POI<->edificio en la base (ago. 2026):
+# mediana 4.82 m, p75 7.47 m, p90 8.99 m. 8 m conserva ~90% de los matches originales sin
+# arrastrar la cola larga (8-11 m) que mezclaba matches genuinos con "vecino equivocado".
+# Medido en geography (no en grados) para que sea exacto en cualquier direccion --
+# un buffer en grados seria anisotropico en Mar del Plata (lat ~-38): equivaldria a
+# mas metros norte-sur que este-oeste, porque los grados de longitud se achican con
+# el coseno de la latitud.
+POI_MATCH_TOLERANCE_M = 8.0
+
+# Categorias de Overture Places que marcan un uso de "comercio de planta baja"
+# (shopping, supermercado, concesionaria, alquiler turistico) en
+# etl/overture/02_join_buildings_places.sql. A diferencia de las categorias
+# institucionales duras (gobierno, salud, educacion, hospedaje no residencial,
+# religioso, industria), estas categorias suelen marcar solo el local en planta
+# baja de un edificio que puede tener vivienda en los pisos superiores -- por eso
+# solo descartan el edificio si tiene POI_COMERCIO_PISOS_MIN pisos o menos.
+POI_COMERCIO_PISOS_MIN = 2
+
+# Peso usado en etl/overture/03_redistribucion_dasimetrica.sql para repartir la poblacion
+# de cada radio entre sus edificios aptos: "area" | "conteo" | "area_x_pisos".
+# "area_x_pisos" pondera por area_m2 * pisos_estimados (pisos_estimados vale 1 por default
+# si USAR_GBA=False; si USAR_GBA=True, etl/run_pipeline.py cruza la altura real antes de
+# calcular este peso, en la misma corrida).
+PESO_REDISTRIBUCION = "area_x_pisos"
+
+
+# Ano censal usado para filtrar demo.censo2022_radio en los joins del pipeline.
+# El modelo tiene UNIQUE (radio_geo_entity_id, year, gender): sin filtrar por
+# year (ni gender), el dia que se cargue otro censo o el corte por sexo, la
+# poblacion se multiplicaria en silencio (cada radio sumaria N filas en vez de
+# 1). Inyectado como :censo_year en cada paso SQL que hace ese join, desde
+# etl/run_pipeline.py.
+CENSO_YEAR = 2022
+
+
+# Radios marcados como "marcos de zonas demo" en QGIS (overture.v_marcos_zonas_demo,
+# etl/overture/07_marcos_zonas_demo.sql). Reemplaza la capa memory que se armaba a
+# mano en QGIS: esa no persistia datos en el .qgz y se perdia al reabrir el proyecto.
+# Unica fuente de verdad para estos radios -- si cambian, solo se toca aca.
+MARCOS_ZONAS_DEMO = [
+    ("Demo 1", "063579203"),
+    ("Demo 2", "063574603"),  # centro: mezcla de torres y casas en el mismo radio
+]
+
+
+# Parametros H3 (docs/ARQUITECTURA_H3.md, docs/ROADMAP_H3.md).
+
+# Resolucion base: cada celda de esta resolucion es la unidad atomica del
+# modelo (asignacion de edificios/POIs, agregacion de censo). El resto de las
+# resoluciones se derivan por jerarquia (H3_RESOLUCIONES_ROLLUP), nunca se
+# asignan de forma independiente -- si se hiciera, los totales entre escalas
+# se desincronizarian.
+#
+# Calibracion (ARQUITECTURA_H3.md, D2): res 10 tiene area media global de
+# 15.047 m2 (lado ~66 m); en Mar del Plata, por la latitud, el area real es
+# ~9.475 m2 (lado ~60 m). Res 9 (~7x mas grande) pierde el detalle de
+# manzana; res 11 (~7x mas chica) fragmenta edificios sin ganancia real.
+# Reversible: pasar a otra resolucion base es un UPDATE de una columna por
+# tabla fuente (funcion pura de lat/lon), no un rediseno.
+H3_RESOLUCION_BASE = 10
+
+# Resoluciones a las que se hace rollup por jerarquia (h3_cell_to_parent),
+# de mas fina a mas gruesa. Sirven para renderizar en QGIS a escalas chicas
+# sin re-agregar geometria.
+H3_RESOLUCIONES_ROLLUP = [9, 8, 7]
+
+# Que tan lejos se materializa la grilla H3 (ARQUITECTURA_H3.md, D4). Un
+# parametro, no una decision hardcodeada, para que ampliar el alcance
+# geografico mas adelante sea cambiar esta constante y no reescribir el ETL:
+#   "departamento"      -- todas las celdas que intersectan la geometria
+#                          administrativa cargada (alcance actual, Mar del
+#                          Plata: 154.041 celdas en res 10).
+#   "con_datos"         -- solo celdas con edificios o POIs (escala nacional).
+#   "con_datos+corona"  -- lo anterior + h3_grid_disk(k) alrededor (negativos
+#                          para ML).
+# Los dos ultimos modos quedan declarados pero sin implementar hasta que
+# hagan falta (ver docs/ROADMAP_H3.md).
+H3_COBERTURA = "departamento"
+
+# k (numero de anillos) para el modo "con_datos+corona". Sin efecto mientras
+# H3_COBERTURA no sea ese modo.
+H3_CORONA_K = 2
+

@@ -1,0 +1,96 @@
+"""Descarga Buildings y Places de Overture Maps para Mar del Plata.
+
+Usa DuckDB + extension spatial contra el bucket publico de Overture en S3,
+filtrando por el bbox del partido (config.BBOX).
+
+Nota: cada release de Overture queda disponible en el bucket ~60 dias. Si este
+script falla con "no such file", el release en config.OVERTURE_RELEASE expiro:
+ver https://docs.overturemaps.org/release-calendar/ y actualizar config.py.
+
+Uso:
+    python etl/overture/download_overture.py
+"""
+
+import os
+import sys
+import time
+
+sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "../../")))
+
+import duckdb
+
+import config
+
+
+def conectar_duckdb():
+    con = duckdb.connect()
+    con.execute("INSTALL spatial; LOAD spatial;")
+    con.execute("INSTALL httpfs; LOAD httpfs;")
+    con.execute("SET s3_region='us-west-2';")  # bucket publico, sin credenciales
+    return con
+
+
+def descargar(con, theme, type_, output_path, columnas):
+    if output_path.exists():
+        print(f"  {output_path.name} ya existe. Se omite (borrar para re-bajar).")
+        return
+
+    source = f"{config.OVERTURE_S3_BASE}/theme={theme}/type={type_}/*"
+    bbox = config.BBOX
+
+    print(f"  Descargando {theme}/{type_}...")
+    print(f"    fuente: {source}")
+    start = time.time()
+
+    con.execute(f"""
+        COPY (
+            SELECT {columnas}
+            FROM read_parquet('{source}', filename=true, hive_partitioning=1)
+            WHERE bbox.xmin BETWEEN {bbox['xmin']} AND {bbox['xmax']}
+              AND bbox.ymin BETWEEN {bbox['ymin']} AND {bbox['ymax']}
+        ) TO '{output_path}' (FORMAT PARQUET);
+    """)
+
+    n = con.execute(f"SELECT count(*) FROM read_parquet('{output_path}')").fetchone()[0]
+    print(f"    {n:,} features en {time.time() - start:.1f}s -> {output_path.name}")
+
+
+def main():
+    print(f"Overture release pineado: {config.OVERTURE_RELEASE}")
+    print(f"Bbox: {config.DEPARTAMENTO_NOMBRE}")
+    config.OVERTURE_DIR.mkdir(parents=True, exist_ok=True)
+
+    con = conectar_duckdb()
+
+    descargar(
+        con, "buildings", "building", config.BUILDINGS_PARQUET,
+        columnas="""
+            id,
+            names.primary AS name,
+            class,
+            subtype,
+            height,
+            num_floors,
+            ST_AsWKB(geometry) AS geometry
+        """,
+    )
+
+    descargar(
+        con, "places", "place", config.PLACES_PARQUET,
+        columnas="""
+            id,
+            names.primary AS name,
+            categories.primary AS category_primary,
+            basic_category,
+            taxonomy.primary AS taxonomy_primary,
+            confidence,
+            ST_AsWKB(geometry) AS geometry
+        """,
+    )
+
+    con.close()
+    print("\nDescarga completa. Siguiente paso: python etl/overture/load_overture.py")
+
+
+if __name__ == "__main__":
+    main()
