@@ -69,7 +69,7 @@ data/                No se versiona: datos de entrada (ver data/README.md)
 database/            Modelos SQLAlchemy (geo, demo, overture, meta, h3, feat, dim) y setup de la base
   seeds/               Catalogos dim.* (JSON en seeds/data/, cargados por init_db.py)
 docs/                IMPLEMENTACION.md, DATOS_DEMOGRAFICOS.md, ARQUITECTURA_H3.md, ROADMAP_H3.md,
-                       METRICAS.md (generado con make metricas)
+                       LIMITACIONES.md, METRICAS.md (generado con make metricas)
 etl/
   run_pipeline.py      Pipeline unico: filtro, Places, redistribucion, H3, censo, POIs, altura
   indec/               Geografia + censo + indicadores demograficos (run_all.py)
