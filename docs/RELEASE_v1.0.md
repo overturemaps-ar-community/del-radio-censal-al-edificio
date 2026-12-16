@@ -3,7 +3,7 @@ Primera versión pública de **Del radio censal al edificio**: población de Mar
 GlobalBuildingAtlas y el Censo 2022 del INDEC. Presentado en el Overture Maps
 Argentina Community Meetup 2026 (Tandil, 11 de septiembre de 2026).
 
-Mapa interactivo: https://joaquindilorenzo.github.io/del-radio-censal-al-edificio/
+Mapa interactivo: https://overturemaps-ar-community.github.io/del-radio-censal-al-edificio/
 
 ## Archivos adjuntos
 

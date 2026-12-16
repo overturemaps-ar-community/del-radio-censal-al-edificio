@@ -12,7 +12,8 @@ authors:
     given-names: "Joaquín"
 version: "1.0.0"
 license: MIT
-repository-code: "https://github.com/JoaquinDiLorenzo/del-radio-censal-al-edificio"
+repository-code: "https://github.com/overturemaps-ar-community/del-radio-censal-al-edificio"
+url: "https://overturemaps-ar-community.github.io/del-radio-censal-al-edificio/"
 keywords:
   - overture-maps
   - dasymetric-mapping
