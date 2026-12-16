@@ -5,12 +5,14 @@
 # Este workflow baja ese zip, lo descomprime en web/data/ y publica web/.
 name: Visor
 
+# Despues de subir un zip nuevo al Release, publicar a mano:
+#   gh workflow run pages.yml --ref main
+# (No se dispara con el evento "release": corre sobre el tag, y el entorno
+# github-pages solo acepta despliegues desde la rama main.)
 on:
   push:
     branches: [main]
     paths: ["web/**", ".github/workflows/pages.yml"]
-  release:
-    types: [published, edited]
   workflow_dispatch:
 
 permissions:
