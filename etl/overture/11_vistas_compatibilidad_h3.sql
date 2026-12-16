@@ -1,9 +1,8 @@
 -- 11 - Vistas de compatibilidad H3 para QGIS.
 --
--- Fase 3 del refactor H3 (docs/ROADMAP_H3.md, paso 3.4; D11 de
--- docs/ARQUITECTURA_H3.md). Recrea, con EXACTAMENTE los mismos nombres de
+-- D11 de docs/METODOLOGIA.md. Recrea, con EXACTAMENTE los mismos nombres de
 -- vista y de columna que consume qgis/proyecto.qgz, las tres vistas que hasta
--- la Fase 2 leian de overture.grilla_hexagonal_poblacion /
+-- antes leian de overture.grilla_hexagonal_poblacion /
 -- ..._censal / la comparacion entre ambas:
 --
 --   - overture.v_grilla_hexagonal_poblacion         (capa "3. Heatmap Poblacional")
@@ -19,7 +18,7 @@
 -- viejas tenian una fila por cada uno de los 67.146 hexagonos, incluidas las
 -- que daban poblacion 0 (necesario para que la clasificacion Jenks de QGIS
 -- vea la distribucion completa, celdas vacias incluidas). feat.h3_population
--- es sparse A PROPOSITO (D4 de ARQUITECTURA_H3.md: sin fila = sin dato, no
+-- es sparse A PROPOSITO (D4 de docs/METODOLOGIA.md: sin fila = sin dato, no
 -- fila con 0) -- el metodo 'edificios' solo tiene filas para las celdas con
 -- al menos un edificio apto. Un JOIN directo contra feat.h3_population
 -- mostraria en QGIS solo esas celdas, dejando sin geometria (en vez de en la
@@ -33,7 +32,7 @@
 -- para cualquier consumo que no sea esta vista de compatibilidad).
 --
 -- Snapshot vigente: cada metodo depende de un dataset distinto (D7 de
--- ARQUITECTURA_H3.md) -- 'edificios' del snapshot vigente de 'overture',
+-- docs/METODOLOGIA.md) -- 'edificios' del snapshot vigente de 'overture',
 -- 'areal_censal' del snapshot vigente de 'censo2022'. Se resuelve con un
 -- scalar subquery contra meta.snapshot (WHERE dataset = ... AND es_actual =
 -- true) en el JOIN, en vez de parametro -- estas vistas no reciben
@@ -43,8 +42,7 @@
 --
 -- radios_intersectados (columna que si tenia la tabla censal vieja, pero no
 -- se persistio en feat.h3_population -- ver database/models/feat.py) se
--- deriva aca con un COUNT sobre h3.cell_geo_entity WHERE type_id = 5, tal
--- como se dejo anotado en el paso 3.1.
+-- deriva aca con un COUNT sobre h3.cell_geo_entity WHERE type_id = 5.
 --
 -- DROP VIEW ... CASCADE en vez de CREATE OR REPLACE: bug encontrado al
 -- correr este paso por primera vez -- Postgres rechaza CREATE OR REPLACE

@@ -1,10 +1,8 @@
 -- 06 - Grilla de poblacion estimada, metodologia por edificios -- migrado a H3.
 --
--- Fase 3 del refactor H3 (docs/ROADMAP_H3.md, paso 3.2). Reemplaza la vieja
--- implementacion basada en ST_HexagonGrid + tabla temp + LEFT JOIN LATERAL
--- (ver historial del archivo / docs/IMPLEMENTACION.md seccion 6 para la
--- version anterior): con h3_index ya asignado a cada edificio por
--- etl/h3/03_asignar_h3_index.sql (Fase 2, corre antes en el pipeline -- ver
+-- Reemplaza la vieja implementacion basada en ST_HexagonGrid + tabla temp +
+-- LEFT JOIN LATERAL (ver el historial de git para la version anterior): con h3_index ya asignado a cada edificio por
+-- etl/h3/03_asignar_h3_index.sql (corre antes en el pipeline -- ver
 -- PASOS en etl/run_pipeline.py), agregar poblacion por celda deja de ser un
 -- join espacial (ST_Contains contra ~67.000 hexagonos, el motivo original
 -- del LATERAL + indice GIST dedicado) y pasa a ser un GROUP BY sobre una
@@ -18,9 +16,8 @@
 -- 03_redistribucion_dasimetrica.sql.
 --
 -- h3_index IS NOT NULL: filtra los edificios cuyo punto_representativo cae
--- fuera de la cobertura real de h3.cell (~19.484 casos, ver la nota "Decision
--- de diseno: integridad sobre asignacion total" en docs/ROADMAP_H3.md, Fase
--- 2). Sin este filtro, el GROUP BY generaria una fila con h3_index = NULL que
+-- fuera de la cobertura real de h3.cell (~19.484 casos, D12 de
+-- docs/METODOLOGIA.md). Sin este filtro, el GROUP BY generaria una fila con h3_index = NULL que
 -- violaria el NOT NULL de la PK de feat.h3_population. Es el mismo recorte
 -- que la vieja grilla ya hacia implicitamente: esos edificios caen fuera del
 -- bbox real del departamento y la vieja grilla tampoco los contaba (el
@@ -28,14 +25,14 @@
 -- departamento via ST_Intersects, tampoco los alcanzaba).
 --
 -- Destino: feat.h3_population (metodo='edificios'), NO una tabla propia --
--- ver database/models/feat.py y la Fase 3 (3.1) del roadmap. Discriminada de
+-- ver database/models/feat.py. Discriminada de
 -- la metodologia censal (paso 09, metodo='areal_censal') por columna, no por
 -- tabla.
 --
 -- DELETE scoped por (metodo, snapshot_id) en vez de DROP TABLE: es el
 -- equivalente de "recompute limpio" de la version vieja, pero sin violar el
 -- invariante "ningun ETL de features hace DROP" (ver seccion 5 de
--- ARQUITECTURA_H3.md) -- no toca filas de otro metodo (areal_censal) ni de
+-- docs/METODOLOGIA.md) -- no toca filas de otro metodo (areal_censal) ni de
 -- otro snapshot.
 --
 -- :snapshot_id lo inyecta etl/run_pipeline.py: el snapshot vigente del

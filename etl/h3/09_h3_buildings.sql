@@ -1,7 +1,7 @@
 -- 09 (h3) - feat.h3_buildings: estadisticas del stock edilicio por celda H3
 -- y snapshot.
 --
--- Ver docs/ARQUITECTURA_H3.md, seccion 3 (modelo de datos). Tercera pata de
+-- Ver docs/METODOLOGIA.md (modelo de datos). Tercera pata de
 -- la capa de features por celda (junto a feat.h3_population/h3_census y
 -- feat.h3_pois): responde "como es el parque edilicio" -- cuantos edificios
 -- hay, que tan grandes, cuantos pisos, de donde salio el dato de altura.

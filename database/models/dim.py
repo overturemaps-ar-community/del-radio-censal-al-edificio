@@ -5,7 +5,7 @@ database/seeds/data/ (fuente de verdad versionada en git):
 
 - dim.census_variable: clasifica las 174 columnas de las 6 tablas
   demo.censo2022_* segun su tratamiento en el modelo de celdas (D6 y seccion
-  3.4 de docs/ARQUITECTURA_H3.md). etl/h3/features_censo.py lee
+  docs/METODOLOGIA.md). etl/h3/features_censo.py lee
   incluida_h3_census=true para generar dinamicamente el INSERT de
   feat.h3_census -- reclasificar una variable es editar el JSON, no el SQL.
 
@@ -29,7 +29,7 @@ class CensusVariable(Base):
     del entorno). etl/h3/features_censo.py desambigua el nombre de columna
     destino con COLUMNA_OVERRIDE.
 
-    Grupos (seccion 3.4 de ARQUITECTURA_H3.md):
+    Grupos (docs/METODOLOGIA.md):
         A aditiva de personas  B aditiva de hogares  C no aditiva (heredada)
         D derivable            E excluida            F secundaria (aditiva, cobertura parcial)
     """
@@ -56,7 +56,7 @@ class CensusVariable(Base):
         Text, nullable=False,
         comment="'personas' | 'hogares' | 'otro' -- que total normaliza esta variable",
     )
-    grupo = Column(Text, nullable=False, comment="'A'..'F', ver ARQUITECTURA_H3.md 4.4")
+    grupo = Column(Text, nullable=False, comment="'A'..'F', ver docs/METODOLOGIA.md")
     aditiva = Column(
         Boolean, nullable=False,
         comment="True solo para grupo A/B/F -- si se distribuye con share_sum",

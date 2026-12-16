@@ -1,7 +1,6 @@
 """Modelos SQLAlchemy para features agregadas por celda H3 (schema feat).
 
-Fase 3 del refactor H3 (docs/ROADMAP_H3.md, paso 3.1; docs/ARQUITECTURA_H3.md
-seccion 4, modelo de datos destino, capa "features").
+Ver docs/METODOLOGIA.md (secciones 5 y 6) y docs/DATOS.md.
 
 feat.h3_population unifica en una sola tabla las dos metodologias que hoy
 viven en tablas separadas y no relacionadas entre si
@@ -24,22 +23,21 @@ de datos distinta (edificios -> snapshot del dataset 'overture'; areal_censal
 -> snapshot del dataset 'censo2022'), asi que dos filas de la misma celda con
 metodos distintos pueden (y en general van a) tener snapshot_id diferente.
 Ver etl/overture/06_grilla_hexagonal_poblacion.sql y
-etl/overture/09_grilla_hexagonal_poblacion_censal.sql (Fase 3, pasos 3.2/3.3)
+etl/overture/09_grilla_hexagonal_poblacion_censal.sql
 para como se resuelve cada uno en tiempo de pipeline.
 
 No se declara aca una columna "edificios" generica para ambos metodos con
-otro nombre neutro (ej. "unidades_fuente"): el roadmap (3.1) la nombra
-"edificios" explicitamente y solo tiene sentido para metodo='edificios'. Para
+otro nombre neutro (ej. "unidades_fuente"): se llama "edificios" porque solo
+tiene sentido para metodo='edificios'. Para
 metodo='areal_censal' queda NULL -- no aplica (no hay conteo de edificios en
 la interpolacion areal), distinto de 0 (que significaria "se contaron cero
-edificios"). Mismo criterio NULL-vs-0 que D4 de ARQUITECTURA_H3.md aplica a
+edificios"). Mismo criterio NULL-vs-0 que D4 de docs/METODOLOGIA.md aplica a
 las celdas sin datos.
 
 radios_intersectados (columna que si tiene la tabla censal vieja,
 overture.grilla_hexagonal_poblacion_censal) no se persiste aca a proposito:
-el roadmap 3.1 especifica 5 columnas para esta tabla, y ese dato es derivable
-de h3.cell_geo_entity (COUNT de radios con fraccion_area > 0 para la celda)
-si hace falta exponerlo en la vista de compatibilidad (paso 3.4).
+es derivable de h3.cell_geo_entity (COUNT de radios con fraccion_area > 0
+para la celda), y la vista de compatibilidad lo calcula asi.
 """
 
 from sqlalchemy import CheckConstraint, Column, Float, ForeignKey, Index, Integer, Text
@@ -53,9 +51,9 @@ class H3Population(Base):
 
     PK compuesta (h3_index, snapshot_id, metodo): una misma celda puede tener
     una fila por cada metodo vigente, y en principio una fila por snapshot si
-    se conservara historial (hoy no se conserva -- ver Fase 3, snapshot_id
+    se conservara historial (hoy no se conserva -- snapshot_id
     siempre es el vigente de cada dataset al momento de correr el pipeline;
-    bitemporalidad completa queda descartada por D7 de ARQUITECTURA_H3.md).
+    bitemporalidad completa queda descartada por D7 de docs/METODOLOGIA.md).
     """
 
     __tablename__ = "h3_population"
@@ -84,7 +82,7 @@ class H3Population(Base):
 class H3Census(Base):
     """feat.h3_census -- 98 variables censales aditivas estimadas por celda H3.
 
-    Formato ANCHO (D5 de ARQUITECTURA_H3.md): el set de variables de un censo
+    Formato ANCHO (D5 de docs/METODOLOGIA.md): el set de variables de un censo
     es cerrado y estable, una columna por variable evita pivotear en cada
     consulta. Cada columna <codigo>_est = SUM(share_sum x variable_radio) sobre
     h3.cell_radio_share (seccion 3.3). La poblan etl/h3/features_censo.py,
@@ -253,7 +251,7 @@ class H3Census(Base):
 class H3Pois(Base):
     """feat.h3_pois -- POIs de overture.places agregados por celda x categoria.
 
-    Formato LARGO (D5 de ARQUITECTURA_H3.md): el set de categorias es abierto
+    Formato LARGO (D5 de docs/METODOLOGIA.md): el set de categorias es abierto
     y creciente (713 en Mar del Plata), una categoria nueva es una fila, no un
     ALTER TABLE. El pivot ancho por grupo de negocio vive en la vista
     mart.v_h3_poi_features. Snapshot-scoped: PK incluye snapshot_id (de

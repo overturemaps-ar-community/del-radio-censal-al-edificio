@@ -13,7 +13,7 @@
 -- hay renombre ni transformacion en el passthrough). c.* la mantiene
 -- automaticamente sincronizada con el DDL de feat.h3_census.
 --
--- Grupo D calculado aca, no en feat.h3_census (D6, ARQUITECTURA_H3.md):
+-- Grupo D calculado aca, no en feat.h3_census (D6, docs/METODOLOGIA.md):
 --   p_a17_est = suma de los 4 tramos finos 0-17 ya presentes en la tabla.
 --   p_18a_est = suma de los 4 tramos finos 18+ ya presentes.
 --   personas_por_hogar = p_total_est / h_total_est -- la derivacion de

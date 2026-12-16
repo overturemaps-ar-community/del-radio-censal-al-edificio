@@ -14,7 +14,7 @@
 -- distancia k del origen junto con su distancia exacta (0, 1, ..., k) --
 -- evita tener que llamar por separado a h3_grid_ring_unsafe() por cada nivel
 -- y despues unir los resultados. Requiere castear h3_index (almacenado como
--- bigint en h3.cell, ver D3 de ARQUITECTURA_H3.md) a el tipo `h3index` de la
+-- bigint en h3.cell, ver D3 de docs/METODOLOGIA.md) a el tipo `h3index` de la
 -- extension -- no hay cast implicito, confirmado con una query real antes de
 -- escribir este INSERT.
 --
@@ -27,7 +27,7 @@
 -- que h3_grid_disk_distances() devuelve pero que NO esta materializado en
 -- h3.cell (celdas de borde del departamento) -- mismo criterio de integridad
 -- ya aplicado en toda la asignacion de h3_index ("Decision de diseno:
--- integridad sobre asignacion total", docs/ARQUITECTURA_H3.md). No se
+-- integridad sobre asignacion total", docs/METODOLOGIA.md). No se
 -- inserta ninguna celda nueva en h3.cell desde este archivo.
 --
 -- RECOMPUTE COMPLETO EN CADA CORRIDA (no incremental por "WHERE NOT EXISTS"):

@@ -116,7 +116,7 @@ def validar_areas(conn):
     print(f"  avg     {row.promedio:>12} m2")
     print(f"  max     {row.maximo:>12} m2")
     print(
-        "  Referencia de calibracion (ARQUITECTURA_H3.md, D2): area media "
+        "  Referencia de calibracion (docs/METODOLOGIA.md, D2): area media "
         "teorica de la resolucion 10 es 15.047 m2."
     )
     print(
@@ -180,7 +180,7 @@ def exportar_rollup_res9_geojson(conn):
     """Segundo punto de comparacion visual, ademas de la grilla H3 res base: el
     rollup a la resolucion inmediata superior
     (config.H3_RESOLUCIONES_ROLLUP[0], hoy 9), agrupando por
-    h3_cell_to_parent -- exactamente la opcion que D2 de ARQUITECTURA_H3.md
+    h3_cell_to_parent -- exactamente la opcion que D2 de docs/METODOLOGIA.md
     deja disponible "sin recalcular nada" si la resolucion base no convence
     visualmente para la capa de QGIS."""
     res_rollup = config.H3_RESOLUCIONES_ROLLUP[0]

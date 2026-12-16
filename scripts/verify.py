@@ -59,7 +59,7 @@ CHECKS = [
     ("Snapshot vigente 'censo2022'",
      "SELECT count(*) FROM meta.snapshot WHERE dataset = 'censo2022' AND es_actual = true", 0, ">"),
     # OJO: filtrado al snapshot vigente. feat.h3_population es snapshot-scoped
-    # por diseno (D7, ARQUITECTURA_H3.md) -- cada build registra un snapshot
+    # por diseno (D7, docs/METODOLOGIA.md) -- cada build registra un snapshot
     # NUEVO y solo hace DELETE scoped a (metodo, snapshot_id) antes de
     # insertar, nunca DROP. Al final del pipeline,
     # etl/h3/12_purgar_snapshots_no_vigentes.sql borra las filas de snapshots
@@ -211,7 +211,7 @@ CHECKS = [
         WHERE ABS(m.poblacion_edificios - p.poblacion) > 0.01""", 0, "="),
     # poi_count nunca puede ser NULL dentro del dominio de mart.h3_features
     # -- el dominio de Places cubre todo el departamento, asi que "sin POI"
-    # es 0 medido, no falta de dato (D4 de ARQUITECTURA_H3.md).
+    # es 0 medido, no falta de dato (D4 de docs/METODOLOGIA.md).
     # shannon_diversidad_grupos SI puede ser NULL (no definida para
     # poi_count=0) -- por eso este check es solo sobre poi_count, no sobre
     # toda la fila.
@@ -230,7 +230,7 @@ CHECKS = [
     # Integridad referencial explicita (ademas de las FK declaradas en el
     # modelo): ningun h3_index/neighbor_h3_index puede existir en
     # h3.cell_neighbor sin existir tambien en h3.cell -- criterio de
-    # "integridad sobre asignacion total" (docs/ARQUITECTURA_H3.md), y el
+    # "integridad sobre asignacion total" (docs/METODOLOGIA.md), y el
     # mecanismo central por el que esta tabla respeta el dominio de h3.cell
     # sin inventar celdas nuevas.
     ("h3.cell_neighbor -- h3_index (origen) siempre existe en h3.cell",
@@ -338,8 +338,8 @@ VISTAS = [
 UMBRAL_CONSERVACION_MASA_PCT = 99.5
 
 
-# Validacion formal de feat.h3_census (criterio de aceptacion del modelo
-# demografico, docs/ROADMAP_H3.md). Tolerancias:
+# Validacion formal de feat.h3_census (docs/METODOLOGIA.md, seccion 7).
+# Tolerancias:
 #   - TOL_FLOAT: error de punto flotante para igualdades exactas por celda.
 #   - CONSERVACION_MIN: SUM(<var>_est) sobre las celdas / SUM(<var>) sobre los
 #     radios que entran al modelo. Nunca puede pasar de 1 (no se crea

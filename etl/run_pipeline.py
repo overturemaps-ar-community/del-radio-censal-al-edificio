@@ -21,7 +21,7 @@ Orden de pasos (ver PASOS mas abajo):
   5. [si USAR_GBA] Refina apto_dasimetrico por pisos (comercio generico de
      1 piso -> excluido).
   6. Indexa punto_representativo (05) -- ancla geometrica unica del edificio
-     (D10 de ARQUITECTURA_H3.md), usada tanto para el radio censal (paso 7)
+     (D10 de docs/METODOLOGIA.md), usada tanto para el radio censal (paso 7)
      como para el h3_index (paso 11). Corre ANTES de la redistribucion para
      que ambas asignaciones lean la misma columna persistida.
   7. Redistribucion dasimetrica de poblacion (03).
@@ -95,7 +95,7 @@ Orden de pasos (ver PASOS mas abajo):
       historial queda en meta.snapshot.
   17. [h3] mart.h3_features (etl/h3/10_mart_h3_features.sql) -- vista
       materializada que une poblacion + censo + edificios + POIs por celda --
-      la capa analitica consolidada (docs/ARQUITECTURA_H3.md seccion 3:
+      la capa analitica consolidada (docs/METODOLOGIA.md:
       "consumo | mart.h3_features (matview) -> QGIS / ML"). Va AL FINAL:
       depende de que todas las fuentes de features ya esten cargadas (pasos
       12, 15, feat.h3_census del paso 11d, feat.h3_buildings del paso 11c3,
@@ -187,7 +187,7 @@ def construir_pasos(engine, snapshot_id_overture, snapshot_id_censo):
         pasos.append((GBA_SQL_DIR / "03_refinar_apto_por_pisos.sql", {}))
 
     # Punto representativo ANTES de la redistribucion (D10 de
-    # ARQUITECTURA_H3.md): 03_redistribucion_dasimetrica.sql asigna el radio
+    # docs/METODOLOGIA.md): 03_redistribucion_dasimetrica.sql asigna el radio
     # censal con la columna punto_representativo persistida aca, y
     # h3/03_asignar_h3_index.sql calcula el h3_index con la misma columna.
     # Va despues de la conflation de GBA (los edificios agregados tambien

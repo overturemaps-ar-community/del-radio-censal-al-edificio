@@ -23,7 +23,7 @@
 -- Los POI de Overture no siempre caen exactamente dentro del footprint del edificio; el
 -- buffer compensa el desfasaje de geocodificacion. :poi_tolerancia_m
 -- (config.POI_MATCH_TOLERANCE_M, calibrado en 8 m con la distribucion real de distancias
--- medida en la base -- ver docs/IMPLEMENTACION.md) y :poi_prefiltro_grados los inyecta
+-- medida en la base) y :poi_prefiltro_grados los inyecta
 -- etl/run_pipeline.py.
 --
 -- LAS CATEGORIAS SE LEEN DESDE dim.poi_category, NO ESTAN HARDCODEADAS EN ESTE
@@ -31,11 +31,10 @@
 -- 'comercio_completo') viven en dim.poi_category, poblada por
 -- database/seeds/poi_category_seed.py. Reclasificar una categoria es un UPDATE a
 -- una fila de esa tabla + volver a correr init_db.py, no editar este SQL (D6 de
--- ARQUITECTURA_H3.md).
+-- docs/METODOLOGIA.md).
 --
--- Dos grupos de categorias, con tratamiento distinto (ver auditoria completa
--- en docs/IMPLEMENTACION.md, seccion "Auditoria del filtrado (falsos
--- negativos)"):
+-- Dos grupos de categorias, con tratamiento distinto (reglas en
+-- docs/METODOLOGIA.md, seccion 3; cifras en docs/METRICAS.md):
 --
 -- 1) "Institucional duro" (poi_institucional_duro, dim.poi_category.uso_dasimetrico
 --    = 'institucional_duro'): gobierno, seguridad, salud, educacion,
@@ -69,7 +68,7 @@
 --    por estar cerca de un POI de playa. `beach_resort` (categoria de
 --    alojamiento, no de playa en si) esta en el grupo 1 -- exclusion
 --    incondicional, igual que `campground`. Ver medicion de impacto en
---    docs/IMPLEMENTACION.md, seccion 5.1.1.
+--    docs/METODOLOGIA.md (seccion 3) y docs/METRICAS.md.
 
 ALTER TABLE overture.buildings ADD COLUMN IF NOT EXISTS tiene_poi_institucional boolean DEFAULT false;
 ALTER TABLE overture.buildings ADD COLUMN IF NOT EXISTS tiene_poi_comercio_completo boolean DEFAULT false;

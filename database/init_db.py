@@ -66,11 +66,11 @@ def init_db():
         conn.execute(text("CREATE EXTENSION IF NOT EXISTS postgis_raster"))
         conn.commit()
 
-    # H3: indice espacial hexagonal usado por el refactor de la capa H3
-    # (docs/ARQUITECTURA_H3.md). "h3" trae los tipos/funciones base (celdas,
+    # H3: indice espacial hexagonal
+    # (docs/METODOLOGIA.md). "h3" trae los tipos/funciones base (celdas,
     # jerarquia, vecindad); "h3_postgis" agrega la integracion con tipos
     # geometry de PostGIS (h3_cell_to_boundary -> geometry, etc), que hace
-    # falta para persistir geom/centroid en h3.cell (Fase 2). Depende de
+    # falta para persistir geom/centroid en h3.cell. Depende de
     # postgis, por eso va despues. Aditivo: nada del pipeline actual la usa
     # todavia.
     print("  Creando extension h3...")

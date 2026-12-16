@@ -1,6 +1,6 @@
-"""Indice espacial H3 (schema h3) -- Fase 2 del refactor H3.
+"""Indice espacial H3 (schema h3).
 
-Ver docs/ARQUITECTURA_H3.md, seccion 4.1, y docs/ROADMAP_H3.md, paso 2.1.
+Ver docs/METODOLOGIA.md, seccion 5.
 
 Dos tablas, con roles distintos:
 
@@ -18,10 +18,10 @@ Dos tablas, con roles distintos:
   archivos SQL del pipeline (03, 04, 07, 09, 10) con una relacion
   precalculada.
 
-D3 de ARQUITECTURA_H3.md: se persisten los padres (parent_r9/r8/r7) aunque
+D3 de docs/METODOLOGIA.md: se persisten los padres (parent_r9/r8/r7) aunque
 h3_cell_to_parent() sea deterministico y se pueda recalcular -- el costo de
 guardarlos es minimo (~2,4 MB para las celdas de Mar del Plata) y a cambio
-los rollups de la Fase 3 pasan a ser un GROUP BY sobre columna indexable, no
+los rollups pasan a ser un GROUP BY sobre columna indexable, no
 una llamada a funcion por fila. Tambien desacopla el analisis downstream de
 que la extension h3-pg siga disponible.
 """
@@ -47,7 +47,7 @@ from database.models.base import Base
 
 class Cell(Base):
     """h3.cell -- la grilla H3, persistida solo donde hace falta
-    (config.H3_COBERTURA decide cuanto: ver ARQUITECTURA_H3.md D4).
+    (config.H3_COBERTURA decide cuanto: ver docs/METODOLOGIA.md D4).
 
     h3_index es la PK: no hay una columna serial aparte, el propio indice H3
     (calculado por h3_lat_lng_to_cell / h3_polygon_to_cells) identifica la
@@ -67,13 +67,12 @@ class Cell(Base):
     # GeoAlchemy2 crea su propio indice GIST sobre cada columna Geometry por
     # default (spatial_index=True) -- no se declara un Index explicito acá
     # para geom/centroid en __table_args__, porque duplicaria ese indice
-    # automatico (ver hallazgo en la verificacion de la Fase 2: geo.geo_entity
-    # ya tenia este mismo patron duplicado desde antes de este refactor).
+    # automatico (geo.geo_entity llego a tener ese mismo indice duplicado).
     geom = Column(Geometry("POLYGON", srid=4326), nullable=False, comment="h3_cell_to_boundary")
     centroid = Column(Geometry("POINT", srid=4326), nullable=False)
 
     # double precision, no un valor constante: H3 no es equiarea (variacion
-    # de hasta +-30/40% segun latitud, ver validacion de la Fase 0). El area
+    # segun la posicion de la celda, ver etl/h3/exploracion/validar_h3.py). El area
     # real se calcula una vez con h3_cell_area() y se persiste.
     area_m2 = Column(Float, nullable=False)
 
@@ -126,7 +125,7 @@ class CellRadioShare(Base):
     share_sum = SUM(share) de los edificios aptos de un radio que caen en la
     celda, donde share = peso_edificio / peso_total_radio
     (03_redistribucion_dasimetrica.sql). Es la pieza que hace barata toda la
-    demografia por celda (seccion 3.3 de ARQUITECTURA_H3.md):
+    demografia por celda (docs/METODOLOGIA.md):
 
         valor_celda(V) = SUM_radios( V_radio * share_sum )
 

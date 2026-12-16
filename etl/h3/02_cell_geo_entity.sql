@@ -2,7 +2,7 @@
 -- departamento), con la fraccion de area de cada celda que cae en cada
 -- entidad.
 --
--- Ver docs/ARQUITECTURA_H3.md seccion 3.1. H3 no respeta limites
+-- Ver docs/METODOLOGIA.md. H3 no respeta limites
 -- administrativos: una celda de borde puede caer parcialmente en dos radios
 -- censales distintos. Esta tabla resuelve ese problema de una vez, con una
 -- relacion precalculada, en vez de que cada consulta downstream tenga que

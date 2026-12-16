@@ -1,27 +1,26 @@
 -- 09 - Grilla de poblacion: metodologia baseline "solo radios censales"
 -- (sin edificios, sin altura) -- migrado a H3.
 --
--- Fase 3 del refactor H3 (docs/ROADMAP_H3.md, paso 3.3). Reemplaza la vieja
--- implementacion que reproyectaba a UTM y calculaba ST_Intersection al vuelo
--- contra los hexagonos persistidos por el paso 06 (ver historial del archivo
--- / docs/IMPLEMENTACION.md seccion 8 para la version anterior).
+-- Reemplaza la vieja implementacion que reproyectaba a UTM y calculaba
+-- ST_Intersection al vuelo contra los hexagonos persistidos por el paso 06
+-- (ver el historial de git para la version anterior).
 --
 -- Diferencia clave con la version anterior: ya NO depende de
 -- overture.grilla_hexagonal_poblacion para "los mismos hexagonos que la
 -- metodologia por edificios" -- esa garantia ahora la da la identidad de H3
 -- (h3_index es el mismo identificador global en cualquier tabla, no hace
 -- falta compartir una tabla de geometrias para compararse). En su lugar usa
--- directamente h3.cell_geo_entity.fraccion_area (Fase 2,
+-- directamente h3.cell_geo_entity.fraccion_area (
 -- etl/h3/02_cell_geo_entity.sql), que ya tiene precalculada, por celda y por
 -- radio censal, que fraccion del AREA de la celda cae en cada radio -- exactamente
 -- la interpolacion areal que este paso necesita, sin volver a calcular
 -- ST_Intersection.
 --
 -- BUG RESUELTO DE PASO: la version anterior de este archivo leia
--- overture.grilla_hexagonal_poblacion, que en la Fase 3 (paso 3.2) dejo de
+-- overture.grilla_hexagonal_poblacion, que en una version previa dejo de
 -- recrearse en cada corrida (se saco su DROP TABLE) y quedaba congelada --
 -- ver la nota de "Bug encontrado" en el header de
--- 06_grilla_hexagonal_poblacion.sql y en ROADMAP_H3.md, paso 3.2. Esta
+-- 06_grilla_hexagonal_poblacion.sql. Esta
 -- reescritura elimina la dependencia por completo: no se lee ni se escribe
 -- overture.grilla_hexagonal_poblacion en ningun punto.
 --
@@ -57,13 +56,12 @@
 -- `radios` (~1.084 filas), no sobre las 154.041 celdas. Sigue siendo mucho
 -- mas barato que la version vieja (que hacia ST_Intersection real celda x
 -- radio en tiempo de ejecucion): aca el ST_Intersection ya esta resuelto de
--- una vez en h3.cell_geo_entity (Fase 2), solo falta el area del radio para
+-- una vez en h3.cell_geo_entity, solo falta el area del radio para
 -- normalizar con el denominador correcto.
 --
 -- :censo_year lo inyecta etl/run_pipeline.py (config.CENSO_YEAR), mismo
 -- patron que ya usan 03_redistribucion_dasimetrica.sql / 04_capas_finales.sql
--- / 07_marcos_zonas_demo.sql (arreglo suelto
--- de la Fase 1, paso 1.5).
+-- / 07_marcos_zonas_demo.sql.
 -- :snapshot_id es el snapshot vigente del dataset 'censo2022' en
 -- meta.snapshot, resuelto por run_pipeline.py -- distinto del snapshot de
 -- 'overture' que usa el paso 06 (cada metodo depende de una fuente propia,

@@ -1,7 +1,7 @@
 -- 07 (h3) - feat.h3_pois: POIs de overture.places agregados por celda H3 x
 -- categoria, formato LARGO.
 --
--- Ver docs/ARQUITECTURA_H3.md D5 y seccion 3.5. Formato largo (una fila por
+-- Ver docs/METODOLOGIA.md D5. Formato largo (una fila por
 -- (h3_index, categoria)), no ancho: el set de categorias de Places es
 -- abierto y creciente (713 categorias distintas en Mar del Plata, y cada
 -- release de Overture puede traer mas) -- una categoria nueva tiene que ser
@@ -17,7 +17,7 @@
 -- 1) h3_index IS NOT NULL: excluye los POIs cuyo punto cae fuera de la
 --    cobertura real de h3.cell -- mismo criterio de integridad-sobre-
 --    asignacion-total ya aplicado a los edificios (ver "Decision de diseno:
---    integridad sobre asignacion total", docs/ARQUITECTURA_H3.md) y
+--    integridad sobre asignacion total", docs/METODOLOGIA.md) y
 --    replicado por h3.cell_radio_share y 06_grilla_hexagonal_poblacion.sql.
 --    De los 19.639 POIs de overture.places en Mar del Plata, 19.369 tienen
 --    h3_index asignado.
@@ -35,7 +35,7 @@
 -- asumir que comparten uno solo.
 --
 -- DELETE scoped a snapshot_id (no DROP): mismo invariante de no-DROP que el
--- resto del pipeline de features (seccion 4 de ARQUITECTURA_H3.md) -- esta
+-- resto del pipeline de features (docs/METODOLOGIA.md) -- esta
 -- tabla tiene snapshot_id en la PK igual que feat.h3_population/
 -- h3.cell_radio_share. Las filas de snapshots que dejan de ser vigentes las
 -- borra etl/h3/12_purgar_snapshots_no_vigentes.sql al final del pipeline.

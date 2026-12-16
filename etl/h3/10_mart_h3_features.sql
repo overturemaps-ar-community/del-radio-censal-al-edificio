@@ -1,7 +1,7 @@
 -- 10 (h3) - mart.h3_features: tabla de features unificada por celda H3,
 -- vista materializada.
 --
--- Ver docs/ARQUITECTURA_H3.md seccion 3 (diagrama del modelo de datos:
+-- Ver docs/METODOLOGIA.md (diagrama del modelo de datos:
 -- "consumo | mart.h3_features (matview) -> QGIS / ML"). Une en una sola
 -- fila por celda las cuatro familias de features construidas por separado
 -- -- poblacion, censo/demografia, POIs y edificios -- para que exista una
@@ -20,9 +20,8 @@
 -- dependientes: feat.h3_population metodo='edificios', feat.h3_census,
 -- feat.h3_buildings, feat.h3_pois), NO el dominio completo de h3.cell
 -- (154.041 celdas, ~83% vacias). Dos motivos:
---   1. El criterio de aceptacion del componente (docs/ROADMAP_H3.md) dice
---      literalmente "una fila por celda CON DATOS" -- no "una fila por
---      celda del departamento".
+--   1. El criterio de aceptacion del componente es "una fila por celda CON
+--      DATOS", no "una fila por celda del departamento".
 --   2. El dominio completo con celdas mayormente vacias ya esta servido,
 --      con proposito distinto (necesidad de clasificacion Jenks en QGIS),
 --      por las vistas de compatibilidad
@@ -74,7 +73,7 @@
 -- mart.v_h3_poi_features (que es sparse, solo tiene fila para celdas con
 -- al menos un POI) dejaria poi_count/poi_count_<grupo> en NULL para
 -- cualquier celda del dominio de este mart que no tuviera NINGUN POI. Eso
--- violaria D4 (ARQUITECTURA_H3.md): el dominio de Places ya cubre TODO el
+-- violaria D4 (docs/METODOLOGIA.md): el dominio de Places ya cubre TODO el
 -- departamento (no es una fuente de cobertura parcial como
 -- estratificacion/entorno/transporte en feat.h3_census), asi que "esta
 -- celda no tiene ningun POI" es un dato genuinamente MEDIDO, no informacion

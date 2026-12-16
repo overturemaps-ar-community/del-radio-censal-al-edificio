@@ -1,19 +1,19 @@
 -- 04 (h3) - Rollups de poblacion a resoluciones mas gruesas (r9, r8).
 --
--- Fase 3 del refactor H3 (docs/ROADMAP_H3.md, paso 3.5). Vistas, no tablas:
+-- Vistas, no tablas:
 -- agregar hacia arriba en la jerarquia H3 es un GROUP BY sobre una columna ya
 -- indexable (h3.cell.parent_r9/parent_r8, persistidas por D3 de
--- ARQUITECTURA_H3.md), asi que no hace falta materializar nada -- la vista se
+-- docs/METODOLOGIA.md), asi que no hace falta materializar nada -- la vista se
 -- recalcula sola cada vez que cambia feat.h3_population, sin otro paso de
 -- pipeline que la mantenga sincronizada.
 --
--- Domino SPARSE, igual que feat.h3_population (D4 de ARQUITECTURA_H3.md: sin
+-- Domino SPARSE, igual que feat.h3_population (D4 de docs/METODOLOGIA.md: sin
 -- fila = sin dato, no fila con 0) -- a diferencia de las vistas de
--- compatibilidad de la Fase 3.4 (overture.v_grilla_hexagonal_poblacion, etc),
+-- compatibilidad (overture.v_grilla_hexagonal_poblacion, etc),
 -- que rellenan con COALESCE(...,0) sobre TODO h3.cell porque QGIS necesita
 -- ver la distribucion completa para la clasificacion Jenks. Estas vistas
 -- viven en el schema feat, no son de consumo directo de QGIS todavia -- son
--- la pieza que "resuelve el render a escalas chicas" (ver roadmap) el dia
+-- la pieza que "resuelve el render a escalas chicas" el dia
 -- que haga falta una capa nueva a esa resolucion. Si ese dia llega, la capa
 -- de QGIS se arma con el mismo patron LEFT JOIN + COALESCE que las vistas de
 -- 3.4, no cambiando esto.

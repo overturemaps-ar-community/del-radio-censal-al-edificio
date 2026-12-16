@@ -8,8 +8,7 @@
 -- Incluye galpon_recuperado_por_altura y tiene_poi_comercio_completo para
 -- poder auditar en QGIS (simbologia por categoria/regla) que la excepcion de
 -- galpon alto y el recall de comercio de planta baja se aplicaron donde
--- correspondia -- ver docs/IMPLEMENTACION.md, seccion "Auditoria del
--- filtrado (falsos negativos)".
+-- correspondia -- ver docs/METODOLOGIA.md (seccion 3) y docs/METRICAS.md.
 --
 -- Corre SIEMPRE, haya corrido GBA o no: sin GBA, pisos_estimados vale 1
 -- para todo edificio y galpon_recuperado_por_altura/altura_gba_m quedan en

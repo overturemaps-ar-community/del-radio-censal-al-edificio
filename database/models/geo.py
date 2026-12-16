@@ -62,9 +62,8 @@ class GeoEntity(Base):
     # GeoAlchemy2 crea su propio indice GIST sobre columnas Geometry por
     # default (spatial_index=True) -- no se declara un Index explicito para
     # geom en __table_args__, porque duplicaria ese indice automatico
-    # (bug encontrado y corregido en la Fase 2 del refactor H3, ver
-    # docs/ROADMAP_H3.md paso 2.1: geo.geo_entity tenia idx_geo_entity_geom +
-    # ix_geo_entity_geom, dos GIST identicos sobre la misma columna).
+    # (antes geo.geo_entity tenia idx_geo_entity_geom + ix_geo_entity_geom,
+    # dos GIST identicos sobre la misma columna).
     geom = Column(Geometry("MULTIPOLYGON", srid=4326), nullable=True)
     trace_id = Column(Integer, ForeignKey("sys.trace.id"), nullable=False, index=True)
 

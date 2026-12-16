@@ -10,7 +10,7 @@ manzanas), no el edificio. No usar estas cifras para decisiones sobre personas,
 viviendas o predios individuales.
 
 Las cifras de este documento salen de la base del build vigente
-(`docs/METRICAS.md` y consultas puntuales del 15 de diciembre de 2026).
+([`METRICAS.md`](METRICAS.md) y consultas puntuales del 15 de diciembre de 2026).
 
 ## 1. El supuesto central del modelo
 
@@ -74,7 +74,7 @@ edificios aptos): es la parte del resultado más sensible al error de altura.
 Un edificio es apto si su área está entre 12 y 500 m² (o es más grande pero
 tiene 3 pisos o más) y no tiene cerca, a 8 m o menos, un lugar de Overture que
 indique uso no residencial. Las reglas y su auditoría están en
-`docs/IMPLEMENTACION.md`, sección 5.1. Sus límites:
+[`METODOLOGIA.md`](METODOLOGIA.md), sección 3, con sus cifras en [`METRICAS.md`](METRICAS.md). Sus límites:
 
 - **Los lugares de Overture son incompletos.** Un comercio, escuela o
   depósito sin lugar cargado cuenta como vivienda; un lugar mal ubicado puede
@@ -112,7 +112,7 @@ variable del radio con el mismo peso que la población.
 - **Composición homogénea.** Se supone que dentro de un radio todos los
   edificios tienen la misma composición: la misma proporción de mayores de 65,
   de hogares con NBI, de viviendas con cloaca. Ver
-  `docs/DATOS_DEMOGRAFICOS.md`, sección 3.4. Un radio con una torre y un
+  [`METODOLOGIA.md`](METODOLOGIA.md), sección 6. Un radio con una torre y un
   asentamiento reparte los mismos porcentajes en los dos.
 - **Cobertura parcial.** Tres datasets de INDEC usan una delimitación de
   radios más subdividida y no tienen dato para todos los radios del partido:
@@ -148,4 +148,4 @@ con densidad (habitantes por km², usando `h3.cell.area_m2`), no con conteos.
 ## 9. Licencias
 
 Las capas derivadas heredan ODbL 1.0 (por los edificios de Overture) y
-CC BY-NC 4.0 (por GBA): **uso no comercial**. Detalle en `DATA_LICENSE.md`.
+CC BY-NC 4.0 (por GBA): **uso no comercial**. Detalle en [`DATA_LICENSE.md`](../DATA_LICENSE.md).

@@ -1,6 +1,6 @@
 -- 01 (h3) - Generar celdas H3 y persistirlas en h3.cell.
 --
--- Ver docs/ARQUITECTURA_H3.md D4. Esta tabla NUNCA se dropea. Este paso solo
+-- Ver docs/METODOLOGIA.md D4. Esta tabla NUNCA se dropea. Este paso solo
 -- AGREGA celdas que todavia no existen (INSERT ... ON CONFLICT DO NOTHING):
 -- correrlo de nuevo sobre una base ya poblada no hace nada si la cobertura
 -- no cambio.
@@ -28,7 +28,7 @@
 -- sentencia (el ON CONFLICT protege contra celdas ya existentes de una
 -- corrida ANTERIOR, no contra duplicados generados en la misma consulta).
 --
--- Columnas persistidas (D3 de ARQUITECTURA_H3.md: se guardan los padres aunque
+-- Columnas persistidas (D3 de docs/METODOLOGIA.md: se guardan los padres aunque
 -- sean deterministicos, para que los rollups sean un GROUP BY sobre columna
 -- indexable y no una llamada a funcion por fila):
 --   geom       -- h3_cell_to_boundary(). Devuelve tipo "polygon" nativo, no
@@ -74,10 +74,10 @@ BEGIN
         RAISE NOTICE 'h3.cell (modo departamento): % celdas nuevas insertadas.', v_insertadas;
 
     ELSIF v_cobertura = 'con_datos' THEN
-        RAISE NOTICE 'H3_COBERTURA=con_datos: no implementado todavia (ver docs/ROADMAP_H3.md). No se genero ninguna celda por este modo.';
+        RAISE NOTICE 'H3_COBERTURA=con_datos: no implementado todavia. No se genero ninguna celda por este modo.';
 
     ELSIF v_cobertura = 'con_datos+corona' THEN
-        RAISE NOTICE 'H3_COBERTURA=con_datos+corona: no implementado todavia (ver docs/ROADMAP_H3.md). No se genero ninguna celda por este modo.';
+        RAISE NOTICE 'H3_COBERTURA=con_datos+corona: no implementado todavia. No se genero ninguna celda por este modo.';
 
     ELSE
         RAISE EXCEPTION 'config.H3_COBERTURA invalido: "%". Valores validos: departamento | con_datos | con_datos+corona', v_cobertura;

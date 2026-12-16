@@ -1,18 +1,11 @@
 """Modelos SQLAlchemy para las tablas de Overture (schema overture).
 
-Fase 1 del refactor H3 (docs/ROADMAP_H3.md, paso 1.1): hasta ahora
-overture.buildings/places no tenian modelo -- el DDL vivia en un diccionario
-de texto plano dentro de etl/overture/load_overture.py, y esa misma carga
-hacia DROP TABLE ... CASCADE en cada corrida. Con la Fase 2 agregando FKs
-hacia h3.cell, eso pasa de "molesto" a destructivo (D9 de
-docs/ARQUITECTURA_H3.md). Este modulo mueve el DDL a SQLAlchemy + init_db.py,
-para que load_overture.py (paso 1.2) pueda pasar a TRUNCATE + INSERT sin
-volver a crear la tabla en cada corrida.
+El DDL vive aca y en init_db.py, no en el loader: etl/overture/load_overture.py
+hace TRUNCATE + INSERT, nunca DROP TABLE (D9 de docs/METODOLOGIA.md), porque de
+estas tablas dependen vistas y columnas que agrega el pipeline.
 
 Replica exactamente el DDL que tenia el diccionario DDL de load_overture.py
-(mismos tipos, mismos indices) + las dos columnas nuevas que necesita el
-refactor H3: h3_index (Fase 2, asignacion edificio/POI -> celda) y
-snapshot_id (Fase 1.3/1.4, versionado del release cargado).
+(mismos tipos, mismos indices) + h3_index y snapshot_id.
 
 Las columnas que agrega el pipeline dasimetrico (area_m2, apto_dasimetrico,
 poblacion_estimada, punto_representativo, pisos_estimados, fuente, etc.) NO
@@ -21,7 +14,7 @@ EXISTS dentro de los pasos SQL numerados (01_area_y_filtro_ruido.sql,
 03_redistribucion_dasimetrica.sql, etc), que son idempotentes y sobreviven a
 un TRUNCATE (TRUNCATE vacia filas, no toca el esquema). Separar "columnas
 base del modelo de datos" de "columnas que calcula el pipeline" es la misma
-distincion que D6 de ARQUITECTURA_H3.md hace para DDL vs. logica de
+distincion que D6 de docs/METODOLOGIA.md hace para DDL vs. logica de
 distribucion.
 """
 
@@ -49,14 +42,12 @@ class Building(Base):
     # GeoAlchemy2 crea su propio indice GIST sobre columnas Geometry por
     # default -- no se declara un Index explicito para geom en
     # __table_args__ (duplicaba idx_buildings_geom + ix_overture_buildings_geom;
-    # bug encontrado y corregido en la Fase 2 del refactor H3, ver
-    # docs/ROADMAP_H3.md paso 2.1).
+    # bug ya corregido).
     geom = Column(Geometry("MULTIPOLYGON", srid=4326), nullable=False)
 
-    # H3 (Fase 2 del refactor): indice de la celda que contiene el punto
-    # representativo del edificio (05_indexar_punto_representativo.sql). Se
-    # declara ya en la Fase 1 para no tener que retocar el modelo mas
-    # adelante -- queda NULL hasta que la Fase 2 lo calcule.
+    # H3: indice de la celda que contiene el punto
+    # representativo del edificio (05_indexar_punto_representativo.sql). Queda
+    # NULL hasta que lo calcula etl/h3/03_asignar_h3_index.sql.
     h3_index = Column(BigInteger, nullable=True, index=True)
 
     # Snapshot del release de Overture con el que se cargo esta fila (Fase

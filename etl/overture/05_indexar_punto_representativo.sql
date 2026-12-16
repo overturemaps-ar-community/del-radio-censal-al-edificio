@@ -1,7 +1,7 @@
 -- 05 - Punto representativo de cada edificio: el ancla geometrica UNICA de
 -- cada edificio, persistida con indice GIST propio.
 --
--- Es el ancla geometrica UNICA de cada edificio (D10 de docs/ARQUITECTURA_H3.md):
+-- Es el ancla geometrica UNICA de cada edificio (D10 de docs/METODOLOGIA.md):
 -- es el MISMO punto que usan dos asignaciones distintas del proyecto --
 -- 03_redistribucion_dasimetrica.sql lo usa para decidir en que radio censal
 -- cae el edificio, y etl/h3/03_asignar_h3_index.sql lo usa para calcular su

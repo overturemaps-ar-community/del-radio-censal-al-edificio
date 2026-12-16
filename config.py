@@ -80,7 +80,7 @@ AREA_MAX_M2 = 500.0
 # edificio real (torre, complejo) y se conserva como apto. Si USAR_GBA=False (o un
 # edificio no tiene match de altura), pisos_estimados queda en el default (1) y la
 # excepcion no aplica: comportamiento identico al filtro de area puro. Ver
-# docs/IMPLEMENTACION.md, seccion 5.1 "Auditoria del filtrado (falsos negativos)".
+# docs/METODOLOGIA.md (seccion 3) y docs/METRICAS.md.
 GALPON_PISOS_MIN = 3
 
 # Tolerancia de matching espacial edificio<->POI en etl/overture/02_join_buildings_places.sql:
@@ -133,7 +133,7 @@ MARCOS_ZONAS_DEMO = [
 ]
 
 
-# Parametros H3 (docs/ARQUITECTURA_H3.md, docs/ROADMAP_H3.md).
+# Parametros H3 (docs/METODOLOGIA.md, seccion 5).
 
 # Resolucion base: cada celda de esta resolucion es la unidad atomica del
 # modelo (asignacion de edificios/POIs, agregacion de censo). El resto de las
@@ -141,7 +141,7 @@ MARCOS_ZONAS_DEMO = [
 # asignan de forma independiente -- si se hiciera, los totales entre escalas
 # se desincronizarian.
 #
-# Calibracion (ARQUITECTURA_H3.md, D2): res 10 tiene area media global de
+# Calibracion (docs/METODOLOGIA.md, D2): res 10 tiene area media global de
 # 15.047 m2 (lado ~66 m); H3 no es equiarea, y en Mar del Plata el area real
 # medida es ~9.475 m2 (lado ~60 m). Res 9 (~7x mas grande) pierde el detalle de
 # manzana; res 11 (~7x mas chica) fragmenta edificios sin ganancia real.
@@ -154,7 +154,7 @@ H3_RESOLUCION_BASE = 10
 # sin re-agregar geometria.
 H3_RESOLUCIONES_ROLLUP = [9, 8, 7]
 
-# Que tan lejos se materializa la grilla H3 (ARQUITECTURA_H3.md, D4). Un
+# Que tan lejos se materializa la grilla H3 (docs/METODOLOGIA.md, D4). Un
 # parametro, no una decision hardcodeada, para que ampliar el alcance
 # geografico mas adelante sea cambiar esta constante y no reescribir el ETL:
 #   "departamento"      -- todas las celdas que intersectan la geometria
@@ -164,7 +164,7 @@ H3_RESOLUCIONES_ROLLUP = [9, 8, 7]
 #   "con_datos+corona"  -- lo anterior + h3_grid_disk(k) alrededor (negativos
 #                          para ML).
 # Los dos ultimos modos quedan declarados pero sin implementar hasta que
-# hagan falta (ver docs/ROADMAP_H3.md).
+# hagan falta.
 H3_COBERTURA = "departamento"
 
 # k (numero de anillos) para el modo "con_datos+corona". Sin efecto mientras

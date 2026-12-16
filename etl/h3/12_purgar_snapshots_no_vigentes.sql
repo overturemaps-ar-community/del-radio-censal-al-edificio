@@ -2,7 +2,7 @@
 --
 -- Las tablas de features snapshot-scoped (PK con snapshot_id) hacen DELETE
 -- scoped al snapshot que recalculan, nunca DROP (seccion 4 de
--- docs/ARQUITECTURA_H3.md). Eso es correcto para no pisar otros metodos o
+-- docs/METODOLOGIA.md). Eso es correcto para no pisar otros metodos o
 -- fuentes, pero tenia un efecto lateral: cada build registra snapshots
 -- nuevos (load_overture.py / load_gba.py / load_censo2022_radios.py) y las
 -- filas del snapshot ANTERIOR quedaban para siempre. Con dos builds,

@@ -10,8 +10,7 @@
 -- footprint grande de pocas plantas es compatible con un galpon/silo real;
 -- uno de varios pisos es casi siempre un edificio (torre, complejo de
 -- vivienda, edificio institucional grande), no una nave industrial. Ver
--- docs/IMPLEMENTACION.md, seccion 5.1 "Auditoria del filtrado (falsos
--- negativos)".
+-- docs/METODOLOGIA.md (seccion 3) y docs/METRICAS.md.
 --
 -- pisos_estimados vale 1 (default) si config.USAR_GBA=False, o el valor real
 -- ya cruzado por etl/gba/02_cruzar_altura_gba.sql si USAR_GBA=True -- ese

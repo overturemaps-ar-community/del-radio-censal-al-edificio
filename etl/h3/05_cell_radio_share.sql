@@ -1,6 +1,6 @@
 -- 05 (h3) - h3.cell_radio_share: peso dasimetrico agregado por celda x radio.
 --
--- Ver docs/ARQUITECTURA_H3.md seccion 3.1 y 3.3. Es la pieza que hace barata
+-- Ver docs/METODOLOGIA.md. Es la pieza que hace barata
 -- toda la demografia: como el peso de redistribucion (area_m2 x
 -- pisos_estimados) es unico, la fraccion de cada edificio dentro de su radio
 -- (share, persistida en overture.poblacion_dasimetrica por
@@ -21,7 +21,7 @@
 -- Fuente: overture.poblacion_dasimetrica (share, radio_geo_entity_id) JOIN
 -- overture.buildings (h3_index) por building_id. Los edificios sin h3_index
 -- (fuera de la cobertura real de h3.cell -- ver "Decision de diseno:
--- integridad sobre asignacion total" en docs/ARQUITECTURA_H3.md) se excluyen
+-- integridad sobre asignacion total" en docs/METODOLOGIA.md) se excluyen
 -- del JOIN, igual que hace 06_grilla_hexagonal_poblacion.sql con el mismo
 -- filtro implicito.
 --
@@ -34,7 +34,7 @@
 -- mismo.
 --
 -- DELETE scoped a snapshot_id (no DROP): mismo invariante de no-DROP que el
--- resto del pipeline de features (seccion 4 de ARQUITECTURA_H3.md).
+-- resto del pipeline de features (docs/METODOLOGIA.md).
 --
 -- :snapshot_id lo inyecta etl/run_pipeline.py -- mismo snapshot_id_overture
 -- que ya recibe 06_grilla_hexagonal_poblacion.sql.

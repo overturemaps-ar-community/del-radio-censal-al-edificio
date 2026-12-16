@@ -1,7 +1,7 @@
 -- 08 (h3) - mart.v_h3_poi_features: vista ancha de POIs por celda, pivot por
 -- grupo de negocio de dim.poi_category.
 --
--- Ver docs/ARQUITECTURA_H3.md D5 y seccion 3.5. feat.h3_pois es formato
+-- Ver docs/METODOLOGIA.md D5. feat.h3_pois es formato
 -- LARGO por categoria real (713 categorias) -- esta vista pivotea a ANCHO
 -- por `grupo` (14 grupos de negocio, ver dim.poi_category), que es el
 -- formato que necesita QGIS para simbologia y el que tiene sentido explorar
@@ -31,7 +31,7 @@
 -- feat.h3_population/feat.h3_census.
 --
 -- NULL vs 0 en los poi_count_<grupo>: a diferencia de feat.h3_census (donde
--- NULL significa "variable no aplica o sin dato", D4 de ARQUITECTURA_H3.md),
+-- NULL significa "variable no aplica o sin dato", D4 de docs/METODOLOGIA.md),
 -- aca CADA poi_count_<grupo> se COALESCE a 0 -- el dominio de esta vista ya
 -- filtra a celdas con al menos un POI, asi que "0 POIs de subgrupo retail en
 -- esta celda" es un dato genuinamente medido (no ausente), igual que

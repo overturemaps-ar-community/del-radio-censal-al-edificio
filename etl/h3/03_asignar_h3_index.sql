@@ -1,12 +1,12 @@
 -- 03 (h3) - Asignar h3_index a edificios y POIs.
 --
--- Ver docs/ARQUITECTURA_H3.md seccion 1.1.b. Con esto, "en que celda cae un
+-- Ver docs/METODOLOGIA.md. Con esto, "en que celda cae un
 -- edificio/POI" es una columna calculada:
 -- h3_lat_lng_to_cell(punto, resolucion) sin geometria de la celda de por
 -- medio.
 --
 -- overture.buildings: usa punto_representativo (ST_PointOnSurface, persistido
--- por 05_indexar_punto_representativo.sql -- ver D10 de ARQUITECTURA_H3.md:
+-- por 05_indexar_punto_representativo.sql -- ver D10 de docs/METODOLOGIA.md:
 -- es el ancla geometrica unica del edificio, usada tanto para el radio
 -- censal (paso 03 del pipeline) como para este h3_index. Que ambas
 -- asignaciones partan del mismo punto es una garantia de coherencia -- un

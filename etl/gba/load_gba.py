@@ -8,7 +8,7 @@ Registra el snapshot de esta carga en meta.snapshot y lo persiste en
 snapshot_id de cada fila. A diferencia de overture.buildings/places,
 gba.buildings se recrea con DROP TABLE en cada corrida (no tiene FKs
 entrantes desde otras tablas, asi que no aplica el mismo argumento de D9 de
-docs/ARQUITECTURA_H3.md que blindo Overture).
+docs/METODOLOGIA.md que blindo Overture).
 
 GBA no publica un release versionado como Overture: config.GBA_SOURCE_VERSION
 es un string fijo editado a mano (ver el comentario en config.py).

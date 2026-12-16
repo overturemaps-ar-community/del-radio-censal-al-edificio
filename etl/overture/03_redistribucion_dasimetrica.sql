@@ -19,7 +19,7 @@
 --
 -- share = peso / peso_total_radio: la fraccion del radio que le corresponde
 -- a cada edificio, independiente de cualquier variable censal puntual.
--- h3.cell_radio_share (ver docs/ARQUITECTURA_H3.md seccion 3.3) la necesita
+-- h3.cell_radio_share (ver docs/METODOLOGIA.md) la necesita
 -- sola, sin el p_total multiplicando, para poder derivar CUALQUIER variable
 -- censal por celda (no solo poblacion) con un join de una pasada.
 -- poblacion_estimada se calcula como c.p_total * share (una sola fuente de
@@ -33,7 +33,7 @@
 -- (ST_PointOnSurface persistido por 05_indexar_punto_representativo.sql, que
 -- corre ANTES que este archivo). Es la misma columna que usa
 -- etl/h3/03_asignar_h3_index.sql para el h3_index: D10 de
--- docs/ARQUITECTURA_H3.md (ancla geometrica unica del edificio).
+-- docs/METODOLOGIA.md (ancla geometrica unica del edificio).
 
 DROP TABLE IF EXISTS overture.poblacion_dasimetrica CASCADE;
 

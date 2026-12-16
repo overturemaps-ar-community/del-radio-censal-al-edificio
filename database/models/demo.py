@@ -64,8 +64,8 @@ class Censo2022Radio(Base):
     lat = Column(Numeric(10, 7), nullable=True, comment="Latitud (RADIOS_LAT)")
     lon = Column(Numeric(10, 7), nullable=True, comment="Longitud (RADIOS_LON)")
 
-    # Snapshot del release de censo con el que se cargo esta fila (Fase 1 del
-    # refactor H3, docs/ROADMAP_H3.md paso 1.3/1.4, meta.snapshot). Nullable
+    # Snapshot del release de censo con el que se cargo esta fila
+    # (meta.snapshot, D7 de docs/METODOLOGIA.md). Nullable
     # porque las filas cargadas antes de este cambio quedan en NULL -- no se
     # retrofitea historico, solo se empieza a poblar de aca en mas.
     snapshot_id = Column(Integer, nullable=True, index=True)

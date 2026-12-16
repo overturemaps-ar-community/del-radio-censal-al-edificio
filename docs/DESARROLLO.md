@@ -1,0 +1,77 @@
+# Desarrollo
+
+## Estructura
+
+```
+config.py            Parametros: area, release de Overture, umbrales, USAR_GBA, H3
+Makefile             Comandos (make sin argumentos los lista)
+docker/              Imagen de Postgres 18 + PostGIS 3.6 + h3-pg
+database/            Modelos SQLAlchemy, init_db.py y catalogos dim.* (seeds/data/*.json)
+etl/
+  indec/             Carga de geografia y censo (run_all.py)
+  overture/, gba/    Carga de Overture y GBA, y los SQL del pipeline
+  h3/                SQL de la grilla H3 y las features por celda
+  */exploracion/     Scripts de calibracion (no son parte del pipeline)
+  run_pipeline.py    Corre todos los SQL en orden
+scripts/             build_all.sh, verify.py, metricas.py, export_web.py, servir_web.py,
+                     descargar_datos.sh, recortar_indec.py
+tests/               pytest (los marcados db usan la base)
+web/                 Visor estatico (MapLibre y PMTiles en vendor/)
+qgis/                Proyecto QGIS
+```
+
+## Comandos
+
+| Comando | Qué hace |
+|---|---|
+| `make build` | Desde cero: levanta la base, baja los datos, carga todo, corre el pipeline y verifica (~15 min) |
+| `make pipeline` | Re-corre solo el pipeline sobre la base ya cargada |
+| `make verify` | Controles de la base, catálogos y `docs/METRICAS.md` |
+| `make metricas` | Regenera `docs/METRICAS.md` |
+| `make test` / `make lint` | Tests y ruff (la CI corre los que no usan la base) |
+| `make web` / `make web-serve` | Exporta el visor a `web/data/` y lo sirve en `localhost:8000` |
+| `make up` / `make down` / `make clean` | Levanta, apaga o borra la base |
+
+## Orden del pipeline (`etl/run_pipeline.py`)
+
+| # | Archivo | Qué hace |
+|---|---|---|
+| 1 | `gba/01_conflation_faltantes.sql` | Agrega los edificios de GBA que faltan en Overture |
+| 2 | `gba/02_cruzar_altura_gba.sql` | Altura y pisos de cada edificio |
+| 3 | `overture/01_area_y_filtro_ruido.sql` | Área y regla de 12–500 m² |
+| 4 | `overture/02_join_buildings_places.sql` | Excluye por lugares cercanos |
+| 5 | `gba/03_refinar_apto_por_pisos.sql` | Excluye edificios de 1 piso con comercio |
+| 6 | `overture/05_indexar_punto_representativo.sql` | Punto representativo de cada edificio |
+| 7 | `overture/03_redistribucion_dasimetrica.sql` | Reparte la población de cada radio |
+| 8 | `overture/04_capas_finales.sql` | Vistas de radios y control de totales |
+| 9–13 | `h3/01` a `h3/04`, `h3/11` | Celdas, relación con radios, `h3_index`, rollups y vecinos |
+| 14–17 | `h3/05`, `h3/07`, `h3/09`, `features_censo.py` | Pesos del reparto y features por celda |
+| 18–24 | `h3/06`, `h3/08`, `overture/06` a `overture/11` | Vistas derivadas, grillas de población y vistas de QGIS |
+| 25 | `h3/12_purgar_snapshots_no_vigentes.sql` | Deja solo el snapshot vigente |
+| 26 | `h3/10_mart_h3_features.sql` | `mart.h3_features` (se recrea si cambia su definición) |
+
+Los pasos 1, 2 y 5 solo corren con `config.USAR_GBA = True` (el valor por defecto).
+
+## Tareas habituales
+
+**Cambiar un umbral o el release de Overture.** Editar `config.py`, correr
+`make pipeline` (o `make build` si cambia una fuente), después `make metricas`
+y revisar el diff de `docs/METRICAS.md`. Overture conserva cada release unos
+60 días: uno nuevo cambia todas las cifras.
+
+**Reclasificar una variable o un lugar.** Editar `database/seeds/data/*.json` y
+correr `python database/init_db.py` (hace UPSERT). Si se cambió algo directo en
+la base, exportarlo antes con `python database/seeds/export_dim.py`;
+`verificar_dim.py` compara JSON y base.
+
+**Actualizar el visor publicado.** `make web`, subir el zip nuevo al Release y
+publicar:
+
+```bash
+gh release upload v1.0 data/release/visor_datos_v1.0.zip --clobber
+gh workflow run pages.yml --ref main
+```
+
+**Recortar de nuevo los shapefiles del INDEC.** Bajar los nacionales de
+[INDEC](https://www.indec.gob.ar/indec/web/Institucional-Indec-Codgeo) y correr
+`python scripts/recortar_indec.py <carpeta_nacional> data/raw_indec`.

@@ -2,7 +2,7 @@
 
 Las tablas overture.buildings/places las crea database/init_db.py (modelos en
 database/models/overture.py). Este script no las crea ni las dropea: usa
-TRUNCATE + INSERT, nunca DROP TABLE (D9 de docs/ARQUITECTURA_H3.md) -- el
+TRUNCATE + INSERT, nunca DROP TABLE (D9 de docs/METODOLOGIA.md) -- el
 esquema (incluidas columnas agregadas por el pipeline via ALTER TABLE ... ADD
 COLUMN IF NOT EXISTS, o por una FK desde h3.*/feat.*) sobrevive intacto
 entre corridas.
