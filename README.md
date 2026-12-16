@@ -58,6 +58,22 @@ Para un build sin alturas (solo Overture), poner `config.USAR_GBA = False` antes
 Abrir `qgis/proyecto.qgz` con la base levantada. Conecta a `localhost:5435`, base
 `overture_mdp`, usuario `postgres`; QGIS pide la contraseña de `.env` al abrir.
 
+### Visor web
+
+`web/` es un visor estático (MapLibre + PMTiles, sin servidor de base de datos) con
+las capas finales: densidad por radio censal, las dos grillas H3, las 98 variables
+del censo por celda, los edificios en 3D y los lugares de Overture.
+
+```bash
+brew install tippecanoe     # una vez; en Linux, compilarlo desde github.com/felt/tippecanoe
+make web                    # base -> web/data/ (PMTiles + JSON) y data/release/visor_datos_v1.0.zip
+make web-serve              # http://localhost:8000
+```
+
+`make web-serve` usa `scripts/servir_web.py` y no `python -m http.server`, porque
+PMTiles necesita pedidos por rango de bytes. La versión publicada se arma con
+`.github/workflows/pages.yml`, que baja `visor_datos_v1.0.zip` del Release v1.0.
+
 ## Estructura
 
 ```
@@ -77,8 +93,10 @@ etl/
   gba/                 Descarga/carga de GBA + los SQL de altura (USAR_GBA)
   h3/                  Grilla H3: celdas, relacion con radios, asignacion, features
   */exploracion/       Scripts de calibracion y validacion (no son pasos del pipeline)
-scripts/             build_all.sh, verify.py, descargar_datos.sh, recortar_indec.py
+scripts/             build_all.sh, verify.py, metricas.py, export_web.py, servir_web.py,
+                     descargar_datos.sh, recortar_indec.py
 qgis/                Proyecto QGIS
+web/                 Visor web estatico (index.html, app.js; vendor/ con MapLibre y PMTiles)
 tests/               pytest: catalogos, SQL generado, modelos (y contra la base, marca db)
 .github/workflows/   Integracion continua: ruff + tests sin base
 ```

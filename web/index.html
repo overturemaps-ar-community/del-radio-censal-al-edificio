@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Del radio censal al edificio — población de Mar del Plata</title>
+  <meta name="description" content="Población de Mar del Plata (General Pueyrredón) estimada por edificio y por celda H3 con Overture Maps, GlobalBuildingAtlas y el Censo 2022.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Cpolygon points=%2216,2 28,9 28,23 16,30 4,23 4,9%22 fill=%22%232370cd%22/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="vendor/maplibre-gl.css">
+  <link rel="stylesheet" href="style.css">
+  <script src="vendor/pmtiles.js"></script>
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <div id="map" role="region" aria-label="Mapa"></div>
+
+  <button id="abrir-panel" class="boton-panel" aria-controls="panel" aria-expanded="true">Panel</button>
+
+  <aside id="panel" aria-label="Controles y leyenda">
+    <header>
+      <h1>Del radio censal al edificio</h1>
+      <p class="subtitulo">Población de Mar del Plata (General Pueyrredón) estimada por edificio y por celda H3.</p>
+      <p id="resumen" class="nota"></p>
+    </header>
+
+    <section>
+      <h2>Qué mostrar</h2>
+      <fieldset id="modos">
+        <legend class="oculto">Capa principal</legend>
+        <label><input type="radio" name="modo" value="radios"> Radios censales <span class="nota">(cómo publica el censo)</span></label>
+        <label><input type="radio" name="modo" value="celdas" checked> Celdas H3, reparto por edificios</label>
+        <label><input type="radio" name="modo" value="censal"> Celdas H3, reparto solo por área</label>
+        <label><input type="radio" name="modo" value="variable"> Variable del censo por celda</label>
+      </fieldset>
+      <label id="caja-variable" class="oculto">Variable
+        <select id="variable"></select>
+      </label>
+    </section>
+
+    <section>
+      <h2>Agregar</h2>
+      <label><input type="checkbox" id="ver-edificios"> Edificios en 3D <span class="nota">(desde zoom 13)</span></label>
+      <label><input type="checkbox" id="ver-pois"> Lugares de Overture <span class="nota">(desde zoom 12)</span></label>
+      <label id="caja-grupo" class="oculto">Grupo
+        <select id="grupo-poi"><option value="">Todos</option></select>
+      </label>
+      <label id="caja-limites"><input type="checkbox" id="ver-limites" checked> Límites de radios censales</label>
+    </section>
+
+    <section>
+      <h2>Mapa</h2>
+      <label>Mapa base
+        <select id="mapa-base">
+          <option value="satelite" selected>Imagen satelital</option>
+          <option value="claro">Claro, con menos detalle</option>
+        </select>
+      </label>
+      <p id="estado-mapa" class="aviso oculto" role="status"></p>
+      <label for="opacidad">Opacidad de los datos <output id="valor-opacidad">65 %</output></label>
+      <input type="range" id="opacidad" min="20" max="100" step="5" value="65">
+    </section>
+
+    <section id="leyendas" aria-live="polite"></section>
+
+    <p class="nota">Hacé clic en una celda, un radio, un edificio o un lugar para ver sus valores.</p>
+
+    <footer>
+      <p>Estimación modelada, no un dato oficial: la resolución útil es la celda, no el edificio.
+        <a id="link-limites" target="_blank" rel="noopener">Límites del método</a> ·
+        <a id="link-repo" target="_blank" rel="noopener">Código y metodología</a></p>
+      <p>Presentado en el Overture Maps Argentina Community Meetup 2026 (Tandil, 11 de septiembre de 2026).</p>
+      <p class="nota">Datos: © OpenStreetMap contributors, Overture Maps Foundation (ODbL) ·
+        GlobalBuildingAtlas, Zhu et al. 2025 (CC BY-NC 4.0) · INDEC, Censo 2022.
+        Uso no comercial: <a id="link-licencias" target="_blank" rel="noopener">licencias</a>.</p>
+    </footer>
+  </aside>
+</body>
+</html>

@@ -1,0 +1,51 @@
+# Publica el visor (web/) en GitHub Pages.
+#
+# Los datos del visor no se versionan: `make web` los genera en web/data/ y
+# arma data/release/visor_datos_v1.0.zip, que se adjunta al Release v1.0.
+# Este workflow baja ese zip, lo descomprime en web/data/ y publica web/.
+name: Visor
+
+on:
+  push:
+    branches: [main]
+    paths: ["web/**", ".github/workflows/pages.yml"]
+  release:
+    types: [published, edited]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Bajar los datos del visor del Release v1.0
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download v1.0 --pattern visor_datos_v1.0.zip --dir "$RUNNER_TEMP"
+          mkdir -p web/data
+          unzip -q "$RUNNER_TEMP/visor_datos_v1.0.zip" -d web/data
+          du -sh web/data
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: web
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v4

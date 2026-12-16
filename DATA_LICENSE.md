@@ -15,6 +15,16 @@ heredan las condiciones de las fuentes que usan.
 
 Ver también la [página de atribución de Overture](https://docs.overturemaps.org/attribution).
 
+## Mapas base del visor web
+
+El visor (`web/`) no redistribuye estos mapas: los pide en vivo a cada servicio
+y muestra su atribución en el mapa.
+
+| Mapa base | Servicio | Atribución |
+|---|---|---|
+| Imagen satelital | Esri World Imagery (`server.arcgisonline.com`), sujeto a los [términos de uso de Esri](https://goto.arcgisonline.com/maps/World_Imagery) | Esri, Vantor, Earthstar Geographics y la comunidad de usuarios GIS |
+| Claro | [OpenFreeMap](https://openfreemap.org) (estilo Positron) | OpenFreeMap, © OpenMapTiles, datos © OpenStreetMap contributors |
+
 ## Capas derivadas
 
 Las capas que produce este proyecto (población por edificio y por celda H3,

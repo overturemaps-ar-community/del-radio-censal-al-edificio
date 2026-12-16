@@ -4,7 +4,7 @@
 
 PY ?= $(if $(wildcard venv/bin/python),venv/bin/python,python3)
 
-.PHONY: help up down datos pipeline build verify metricas test lint clean
+.PHONY: help up down datos pipeline build verify metricas web web-serve test lint clean
 
 help:
 	@echo "make up        levanta Postgres + PostGIS + H3 (docker compose)"
@@ -14,6 +14,8 @@ help:
 	@echo "make pipeline  re-corre solo el pipeline sobre la base ya cargada"
 	@echo "make verify    chequea la base (scripts/verify.py)"
 	@echo "make metricas  regenera docs/METRICAS.md desde la base"
+	@echo "make web       exporta las capas del visor a web/data/ (necesita tippecanoe)"
+	@echo "make web-serve sirve el visor en http://localhost:8000"
 	@echo "make test      tests (los que usan la base se saltean si no esta levantada)"
 	@echo "make lint      lint con ruff"
 	@echo "make clean     apaga la base y BORRA su volumen"
@@ -40,6 +42,12 @@ verify:
 
 metricas:
 	$(PY) scripts/metricas.py
+
+web:
+	$(PY) scripts/export_web.py
+
+web-serve:
+	$(PY) scripts/servir_web.py
 
 test:
 	$(PY) -m pytest
