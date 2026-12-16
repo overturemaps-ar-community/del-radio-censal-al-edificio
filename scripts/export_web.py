@@ -44,6 +44,10 @@ POB_MIN_PORCENTAJES = 20
 N_CLASES = 7
 # Cortes fijos de densidad (hab/km2), redondos para leer la leyenda de un vistazo.
 CORTES_DENSIDAD = [100, 500, 1000, 2500, 5000, 10000]
+# Cortes fijos de habitantes por edificio (una casa tipica tiene 2 a 3).
+CORTES_EDIFICIOS = [1, 2, 3, 5, 10, 25]
+# Nota: los numeros van como float8 a FlatGeobuf. tippecanoe lee los enteros de
+# FlatGeobuf como texto ("1"), y eso rompe las comparaciones del visor.
 
 TABLAS = {
     "censo2022_radio": "Censo: población, sexo, actividad y hogares",
@@ -88,7 +92,10 @@ def _cortes(serie: pd.Series) -> list:
     if valores.empty:
         return []
     qs = [valores.quantile(i / N_CLASES) for i in range(1, N_CLASES)]
-    decimales = 0 if valores.max() >= 100 else (1 if valores.max() >= 10 else 2)
+    # Los decimales se eligen por la mediana, no por el maximo: un valor extremo
+    # no tiene que colapsar los cortes de la mayoria.
+    mediana = valores.median()
+    decimales = 0 if mediana >= 100 else (1 if mediana >= 1 else 2)
     cortes = []
     for q in qs:
         v = round(float(q), decimales)
@@ -133,9 +140,9 @@ def exportar_capas(conn) -> dict:
                round(f.poblacion_edificios::numeric, 2)::float8 AS pob,
                round((f.poblacion_edificios / (f.celda_area_m2 / 1e6))::numeric, 0)::float8 AS dens,
                round(f.p_total_est::numeric, 2)::float8 AS p_total_est,
-               f.n_aptos AS aptos,
+               f.n_aptos::float8 AS aptos,
                round(f.pisos_medio::numeric, 1)::float8 AS pisos_medio,
-               f.poi_count AS pois,
+               f.poi_count::float8 AS pois,
                c.geom
         FROM mart.h3_features f
         JOIN h3.cell c ON c.h3_index = f.h3_index
@@ -172,7 +179,7 @@ def exportar_capas(conn) -> dict:
 
     print("  radios (radios censales, densidad uniforme)...")
     capas["radios"] = _leer(conn, """
-        SELECT radio_code AS radio, poblacion::int AS pob,
+        SELECT radio_code AS radio, poblacion::float8 AS pob,
                round(superficie_km2::numeric, 3)::float8 AS area_km2,
                round(densidad_hab_km2::numeric, 0)::float8 AS dens,
                geom
@@ -182,9 +189,9 @@ def exportar_capas(conn) -> dict:
     print("  edificios (dentro del partido)...")
     capas["edificios"] = _leer(conn, """
         SELECT round(COALESCE(poblacion_estimada, 0)::numeric, 1)::float8 AS pob,
-               COALESCE(pisos_estimados, 1) AS pisos,
+               COALESCE(pisos_estimados, 1)::float8 AS pisos,
                round(altura_gba_m::numeric, 1)::float8 AS altura,
-               CASE WHEN apto_dasimetrico THEN 1 ELSE 0 END AS apto,
+               (CASE WHEN apto_dasimetrico THEN 1 ELSE 0 END)::float8 AS apto,
                fuente,
                geom
         FROM overture.buildings
@@ -210,8 +217,7 @@ def exportar_capas(conn) -> dict:
     catalogo = {
         "pob_min_porcentajes": POB_MIN_PORCENTAJES,
         "densidad": {"label": "Habitantes por km²", "breaks": CORTES_DENSIDAD},
-        "edificios": {"label": "Habitantes estimados por edificio",
-                      "breaks": _cortes(capas["edificios"].loc[capas["edificios"]["apto"] == 1, "pob"])},
+        "edificios": {"label": "Habitantes estimados por edificio", "breaks": CORTES_EDIFICIOS},
         "porcentajes": [],
         "conteos": [],
         "grupos_poi": sorted(capas["pois"]["grupo"].dropna().unique().tolist()),

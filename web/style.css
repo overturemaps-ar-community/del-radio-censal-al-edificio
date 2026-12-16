@@ -57,7 +57,7 @@ footer p { margin: 0 0 8px; }
 }
 
 .maplibregl-popup-content { font-size: 13px; font-family: inherit; }
-.aviso { background: #fff4e5; border: 1px solid #f2a600; padding: 8px 10px; border-radius: 6px; }
+.aviso { overflow-wrap: anywhere; background: #fff4e5; border: 1px solid #f2a600; padding: 8px 10px; border-radius: 6px; }
 
 @media (max-width: 700px) {
   .boton-panel { display: block; }

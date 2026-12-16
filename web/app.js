@@ -117,7 +117,7 @@ function colorVariable(v) {
 }
 
 function colorEdificios() {
-  return ['case', ['==', ['get', 'apto'], 1], escalon('pob', catalogo.edificios.breaks), NO_RESIDENCIAL];
+  return ['case', ['==', ['to-number', ['get', 'apto']], 1], escalon('pob', catalogo.edificios.breaks), NO_RESIDENCIAL];
 }
 
 let indiceCeldas = null; // lista de h3, en el orden de los archivos de valores
@@ -228,7 +228,9 @@ function agregarCapas() {
     layout: { visibility: 'none' },
     paint: {
       'fill-extrusion-color': colorEdificios(),
-      'fill-extrusion-height': ['coalesce', ['get', 'altura'], ['*', ['get', 'pisos'], 3]],
+      // Altura de GBA si la hay; si no, pisos x 3 m.
+      'fill-extrusion-height': ['case', ['has', 'altura'], ['to-number', ['get', 'altura']],
+        ['*', ['to-number', ['get', 'pisos'], 1], 3]],
       'fill-extrusion-opacity': 0.9,
     } });
   map.addLayer({ id: 'pois', type: 'circle', source: 'pois', 'source-layer': 'pois', minzoom: 12,
@@ -284,9 +286,9 @@ async function aplicar() {
     $('leyendas').removeAttribute('aria-busy');
   }
   map.setPaintProperty('celdas-fill', 'fill-color', estado.modo === 'variable' ? colorVariable(v) : colorDensidad());
-  // Con los edificios en 3D la capa de datos se atenua para que se lean los edificios.
-  const opacidad = edificios ? Math.min(opacidadDatos(), 0.3) : opacidadDatos();
-  for (const id of ['radios-fill', 'celdas-fill', 'censal-fill']) map.setPaintProperty(id, 'fill-opacity', opacidad);
+  // La opacidad de la capa de datos la decide siempre el control del panel,
+  // tambien con los edificios en 3D.
+  for (const id of ['radios-fill', 'celdas-fill', 'censal-fill']) map.setPaintProperty(id, 'fill-opacity', opacidadDatos());
   const grupo = $('grupo-poi').value;
   map.setFilter('pois', grupo ? ['==', ['get', 'grupo'], grupo] : null);
   dibujarLeyendas();
@@ -422,7 +424,7 @@ map.on('click', (e) => {
     return;
   }
   if (f.layer.id === 'edificios-3d') {
-    const filas = p.apto === 1
+    const filas = Number(p.apto) === 1
       ? [['Habitantes estimados', fmtVal(p.pob, nf1)], ['Pisos', fmtVal(p.pisos)]]
       : [['Uso', 'No residencial según el filtro'], ['Pisos', fmtVal(p.pisos)]];
     if (p.altura) filas.push(['Altura (GBA)', `${nf1.format(p.altura)} m`]);

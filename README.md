@@ -6,6 +6,14 @@ uniforme, la población del Censo 2022 se redistribuye según dónde hay edifici
 verdad, usando footprints de **Overture Maps**, alturas de **GlobalBuildingAtlas** y
 los radios censales del **INDEC**.
 
+**[Ver el mapa interactivo →](https://joaquindilorenzo.github.io/del-radio-censal-al-edificio/)**
+
+| Lo que publica el censo: un color por radio | El mismo dato repartido por edificios, en celdas H3 |
+|---|---|
+| ![Densidad por radio censal](docs/img/visor_radios.jpg) | ![Densidad por celda H3, reparto por edificios](docs/img/visor_celdas.jpg) |
+
+![Edificios en 3D coloreados por habitantes estimados](docs/img/visor_3d.jpg)
+
 Proyecto presentado en el **Overture Maps Argentina Community Meetup 2026**, el
 primer encuentro de la comunidad, realizado el 11 de septiembre de 2026 en Tandil.
 Novedades de la comunidad en
