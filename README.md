@@ -34,7 +34,7 @@ Todas las cifras del build, generadas desde la base con `make metricas`, están 
 
 ## Cómo reproducirlo
 
-Requisitos: Docker, Python 3.11+, `make`, `curl` y `unzip`.
+Requisitos: Docker, Python 3.12+, `make`, `curl` y `unzip`.
 
 ```bash
 cp .env.example .env              # elegir POSTGRES_PASSWORD
