@@ -16,20 +16,21 @@ sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "../.
 
 import duckdb
 
+import area
 import config
 
 GBA_S3_PATH = "s3://us-west-2.opendata.source.coop/tge-labs/globalbuildingatlas-lod1/*.parquet"
 
 
 def main():
-    output_path = config.GBA_DIR / "gba_buildings_mardelplata.parquet"
+    output_path = area.actual().gba_parquet
     config.GBA_DIR.mkdir(parents=True, exist_ok=True)
 
     if output_path.exists():
         print(f"{output_path.name} ya existe. Se omite (borrar para re-bajar).")
         return
 
-    bbox = config.BBOX
+    bbox = area.actual().bbox.como_dict()
     con = duckdb.connect()
     con.execute("INSTALL spatial; LOAD spatial;")
     con.execute("INSTALL httpfs; LOAD httpfs;")

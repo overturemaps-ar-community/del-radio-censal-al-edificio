@@ -1,7 +1,7 @@
 """Descarga Buildings y Places de Overture Maps para Mar del Plata.
 
 Usa DuckDB + extension spatial contra el bucket publico de Overture en S3,
-filtrando por el bbox del partido (config.BBOX).
+filtrando por el bbox del area activa (area.py).
 
 Nota: cada release de Overture queda disponible en el bucket ~60 dias. Si este
 script falla con "no such file", el release en config.OVERTURE_RELEASE expiro:
@@ -19,6 +19,7 @@ sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "../.
 
 import duckdb
 
+import area
 import config
 
 
@@ -36,7 +37,7 @@ def descargar(con, theme, type_, output_path, columnas):
         return
 
     source = f"{config.OVERTURE_S3_BASE}/theme={theme}/type={type_}/*"
-    bbox = config.BBOX
+    bbox = area.actual().bbox.como_dict()
 
     print(f"  Descargando {theme}/{type_}...")
     print(f"    fuente: {source}")
@@ -57,13 +58,13 @@ def descargar(con, theme, type_, output_path, columnas):
 
 def main():
     print(f"Overture release pineado: {config.OVERTURE_RELEASE}")
-    print(f"Bbox: {config.DEPARTAMENTO_NOMBRE}")
+    print(f"Bbox: {area.actual().departamento_nombre}")
     config.OVERTURE_DIR.mkdir(parents=True, exist_ok=True)
 
     con = conectar_duckdb()
 
     descargar(
-        con, "buildings", "building", config.BUILDINGS_PARQUET,
+        con, "buildings", "building", area.actual().buildings_parquet,
         columnas="""
             id,
             names.primary AS name,
@@ -76,7 +77,7 @@ def main():
     )
 
     descargar(
-        con, "places", "place", config.PLACES_PARQUET,
+        con, "places", "place", area.actual().places_parquet,
         columnas="""
             id,
             names.primary AS name,

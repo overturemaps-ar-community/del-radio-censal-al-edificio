@@ -20,7 +20,7 @@ import time
 
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "../../")))
 
-import config
+import area
 from etl.indec.load_censo2022_estratificacion_radios import main as load_estratificacion
 from etl.indec.load_censo2022_hogares_radios import main as load_hogares
 from etl.indec.load_censo2022_radios import main as load_radios
@@ -35,8 +35,8 @@ from etl.indec.load_provinces import main as load_provinces
 STEPS = [
     # Jerarquia geografica + poblacion base (la que usa el pipeline dasimetrico)
     ("Pais (Argentina)", load_countries),
-    (f"Provincia ({config.PROVINCIA_NOMBRE})", load_provinces),
-    (f"Departamento ({config.DEPARTAMENTO_NOMBRE})", load_departments),
+    (f"Provincia ({area.actual().provincia_nombre})", load_provinces),
+    (f"Departamento ({area.actual().departamento_nombre})", load_departments),
     ("Radios censales + Censo 2022", load_radios),
     # Indicadores del Censo 2022 por radio (aditivos: no los usa el pipeline,
     # quedan disponibles para analisis)
@@ -50,7 +50,7 @@ STEPS = [
 
 def run_all():
     print("=" * 64)
-    print(f"ETL INDEC - alcance: {config.DEPARTAMENTO_NOMBRE}, {config.PROVINCIA_NOMBRE}")
+    print(f"ETL INDEC - alcance: {area.actual().departamento_nombre}, {area.actual().provincia_nombre}")
     print("=" * 64)
 
     start = time.time()

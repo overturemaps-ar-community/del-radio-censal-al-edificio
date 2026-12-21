@@ -15,6 +15,7 @@ sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "../.
 
 import geopandas as gpd
 
+import area
 import config
 from database.connection.database import get_session
 from database.models.demo import Censo2022Radio
@@ -31,8 +32,8 @@ from etl.commons import (
 
 def filter_to_department(gdf):
     """Filtra el shapefile (nacional o ya recortado) al departamento configurado, por codigo o, si no matchea, por nombre."""
-    target_code = config.DEPARTAMENTO_CODIGO
-    target_name = normalize_text(config.DEPARTAMENTO_NOMBRE)
+    target_code = area.actual().departamento_codigo
+    target_name = normalize_text(area.actual().departamento_nombre)
 
     for field in ["CODDPTO", "DPTO"]:
         if field in gdf.columns:
@@ -49,7 +50,7 @@ def filter_to_department(gdf):
                 return subset
 
     raise ValueError(
-        f"No se pudieron filtrar radios para {config.DEPARTAMENTO_NOMBRE} "
+        f"No se pudieron filtrar radios para {area.actual().departamento_nombre} "
         f"(codigo {target_code}). Columnas disponibles: {list(gdf.columns)}"
     )
 
@@ -75,12 +76,12 @@ def main():
 
         department = (
             session.query(GeoEntity)
-            .filter_by(type_id=type_department.id, code=config.DEPARTAMENTO_CODIGO)
+            .filter_by(type_id=type_department.id, code=area.actual().departamento_codigo)
             .one_or_none()
         )
         if not department:
             raise ValueError(
-                f"No existe el departamento {config.DEPARTAMENTO_CODIGO} en la base. "
+                f"No existe el departamento {area.actual().departamento_codigo} en la base. "
                 f"Correr primero load_departments.py"
             )
 
@@ -184,7 +185,7 @@ def main():
             f"Radios: {radios_loaded} insertados, {radios_skipped} ya existian. "
             f"Datos censales: {facts_loaded} insertados, {facts_skipped} ya existian."
         )
-        print(f"Poblacion total cargada para {config.DEPARTAMENTO_NOMBRE}: {suma:,} habitantes.")
+        print(f"Poblacion total cargada para {area.actual().departamento_nombre}: {suma:,} habitantes.")
         if snapshot is None:
             print("Sin filas nuevas: no se registro un snapshot nuevo de 'censo2022' "
                   "(se mantiene el vigente).")

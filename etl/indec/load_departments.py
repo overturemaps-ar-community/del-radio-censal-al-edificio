@@ -11,6 +11,7 @@ sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "../.
 
 import geopandas as gpd
 
+import area
 import config
 from database.connection.database import get_session
 from database.models.geo import GeoEntity, GeoEntityType
@@ -26,11 +27,11 @@ def main():
         )
 
     gdf = gpd.read_file(shapefile)
-    gdf = gdf[gdf["CODIGO"].astype(str) == config.DEPARTAMENTO_CODIGO]
+    gdf = gdf[gdf["CODIGO"].astype(str) == area.actual().departamento_codigo]
     if gdf.empty:
         raise ValueError(
-            f"No se encontro el departamento con CODIGO={config.DEPARTAMENTO_CODIGO} "
-            f"en el shapefile. Revisar config.DEPARTAMENTO_CODIGO."
+            f"No se encontro el departamento con CODIGO={area.actual().departamento_codigo} "
+            f"en el shapefile. Revisar area.actual().departamento_codigo."
         )
 
     session = get_session()

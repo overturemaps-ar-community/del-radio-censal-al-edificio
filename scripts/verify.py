@@ -11,6 +11,7 @@ sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")
 
 from sqlalchemy import text
 
+import area
 import config
 from database.connection.database import get_engine
 from etl.h3.features_censo import COLUMNA_OVERRIDE
@@ -592,15 +593,15 @@ def main():
             fallos += 1
             print(f"  [FALLA] validacion de feat.h3_census: {type(e).__name__}: {e}")
 
-        # Casos de demo: fuente unica de verdad es config.MARCOS_ZONAS_DEMO.
-        print("\n  Casos de la demo (config.MARCOS_ZONAS_DEMO):")
+        # Casos de demo: fuente unica de verdad es area.actual().marcos_zonas_demo.
+        print("\n  Casos de la demo (Area.marcos_zonas_demo en area.py):")
         try:
             filas = conn.execute(text("""
                 SELECT demo_label, radio_code, poblacion, superficie_km2
                 FROM overture.v_marcos_zonas_demo
                 ORDER BY demo_label
             """)).all()
-            etiquetas_config = {etiqueta for etiqueta, _ in config.MARCOS_ZONAS_DEMO}
+            etiquetas_config = {etiqueta for etiqueta, _ in area.actual().marcos_zonas_demo}
             etiquetas_db = {f.demo_label for f in filas}
             for f in filas:
                 print(f"  [OK ] {f.demo_label}: radio {f.radio_code}, "

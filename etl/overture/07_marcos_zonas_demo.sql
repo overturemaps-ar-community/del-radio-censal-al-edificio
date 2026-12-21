@@ -4,9 +4,9 @@
 -- datos en el .qgz -- se pierden al reabrir el proyecto, que es justamente lo
 -- que paso).
 --
--- Fuente unica de verdad: config.MARCOS_ZONAS_DEMO. Se inyecta como dos
+-- Fuente unica de verdad: Area.marcos_zonas_demo (area.py). Se inyecta como dos
 -- arrays paralelos (:codigos, :etiquetas) desde run_pipeline.py -- agregar o
--- sacar un caso de demo es solo tocar config.py, no este archivo.
+-- sacar un caso de demo es solo tocar area.py, no este archivo.
 --
 -- Nota: el cast se escribe como CAST(nombre_del_bind AS text[]) y no
 -- pegando el cast de Postgres directo despues del bind param -- SQLAlchemy
@@ -27,7 +27,7 @@ SELECT
     r.code                                            AS radio_code,
     m.demo_label,
     c.p_total                                         AS poblacion,
-    ST_Area(ST_Transform(r.geom, 32721)) / 1000000.0  AS superficie_km2,
+    ST_Area(ST_Transform(r.geom, :srid_metrico)) / 1000000.0  AS superficie_km2,
     r.geom
 FROM geo.geo_entity r
 JOIN mapa m ON m.radio_code = r.code

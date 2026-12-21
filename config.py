@@ -14,22 +14,10 @@ def indec_path(filename: str) -> pathlib.Path:
     return INDEC_DIR / filename
 
 
-# Alcance geografico: General Pueyrredon (Mar del Plata)
-PROVINCIA_CODIGO = "06"
-PROVINCIA_NOMBRE = "Buenos Aires"
+# Alcance geografico: vive en area.py (bbox, provincia/departamento, proyeccion
+# metrica, nombres de archivos y radios de la demo). Este archivo queda solo
+# con los parametros del metodo, que no dependen de la zona procesada.
 
-DEPARTAMENTO_CODIGO = "06357"
-DEPARTAMENTO_NOMBRE = "General Pueyrredon"
-
-# Bounding box del partido en EPSG:4326, usado para acotar la descarga de Overture/GBA.
-BBOX = {
-    "xmin": -58.04637869376885,
-    "ymin": -38.244060972932175,
-    "xmax": -57.51739899926547,
-    "ymax": -37.70039941258891,
-}
-
-CRS_METRICO = "EPSG:32721"       # UTM 21S, para areas en m2
 CRS_GEOGRAFICO = "EPSG:4326"
 
 
@@ -37,8 +25,8 @@ CRS_GEOGRAFICO = "EPSG:4326"
 OVERTURE_RELEASE = "2026-07-22.0"
 OVERTURE_S3_BASE = f"s3://overturemaps-us-west-2/release/{OVERTURE_RELEASE}"
 
-BUILDINGS_PARQUET = OVERTURE_DIR / "overture_buildings_mardelplata.parquet"
-PLACES_PARQUET = OVERTURE_DIR / "overture_places_mardelplata.parquet"
+# Los parquet descargados se nombran por area: ver Area.buildings_parquet /
+# places_parquet / gba_parquet en area.py.
 
 
 # GlobalBuildingAtlas (GBA): altura de edificios estimada por satelite. Fuente secundaria y
@@ -123,14 +111,8 @@ PESO_REDISTRIBUCION = "area_x_pisos"
 CENSO_YEAR = 2022
 
 
-# Radios marcados como "marcos de zonas demo" en QGIS (overture.v_marcos_zonas_demo,
-# etl/overture/07_marcos_zonas_demo.sql). Reemplaza la capa memory que se armaba a
-# mano en QGIS: esa no persistia datos en el .qgz y se perdia al reabrir el proyecto.
-# Unica fuente de verdad para estos radios -- si cambian, solo se toca aca.
-MARCOS_ZONAS_DEMO = [
-    ("Demo 1", "063579203"),
-    ("Demo 2", "063574603"),  # centro: mezcla de torres y casas en el mismo radio
-]
+# Los radios de la demo (overture.v_marcos_zonas_demo) dependen del area: ver
+# Area.marcos_zonas_demo en area.py.
 
 
 # Parametros H3 (docs/METODOLOGIA.md, seccion 5).

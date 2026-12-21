@@ -3,7 +3,8 @@
 ## Estructura
 
 ```
-config.py            Parametros: area, release de Overture, umbrales, USAR_GBA, H3
+config.py            Parametros del metodo: release de Overture, umbrales, USAR_GBA, H3
+area.py              Zona procesada: bbox, departamento, proyeccion UTM, archivos, radios demo
 Makefile             Comandos (make sin argumentos los lista)
 docker/              Imagen de Postgres 18 + PostGIS 3.6 + h3-pg
 database/            Modelos SQLAlchemy, init_db.py y catalogos dim.* (seeds/data/*.json)

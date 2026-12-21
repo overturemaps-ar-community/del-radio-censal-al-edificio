@@ -10,8 +10,8 @@ El recorte copia los registros BYTE A BYTE (DBF y SHP): no reescribe valores ni
 geometrias, asi que los loaders de etl/indec/ leen exactamente lo mismo que
 leerian del shapefile nacional, filtrado por las mismas reglas que ellos usan:
 
-- Provincias_2010        CODIGO == config.PROVINCIA_CODIGO
-- Departamentos_2010     CODIGO == config.DEPARTAMENTO_CODIGO
+- Provincias_2010        CODIGO == area.actual().provincia_codigo
+- Departamentos_2010     CODIGO == area.actual().departamento_codigo
 - Censo2022              CODDPTO (o DPTO) con ceros a la izquierda == DEPARTAMENTO_CODIGO
 - Indicadores 2022       REDCODE (o REDCODE_1) con ceros a 9 digitos empieza
                          con DEPARTAMENTO_CODIGO
@@ -28,7 +28,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-import config  # noqa: E402
+import area  # noqa: E402
 
 DATASETS = {
     "Provincias_2010": ("CODIGO",),
@@ -55,12 +55,12 @@ def normalizar_codigo(valor: str, largo: int) -> str:
 
 def conservar(dataset: str, campo: str, valor: str) -> bool:
     if dataset == "Provincias_2010":
-        return valor.strip() == config.PROVINCIA_CODIGO
+        return valor.strip() == area.actual().provincia_codigo
     if dataset == "Departamentos_2010":
-        return valor.strip() == config.DEPARTAMENTO_CODIGO
+        return valor.strip() == area.actual().departamento_codigo
     if dataset == "Censo2022":
-        return normalizar_codigo(valor, 5) == config.DEPARTAMENTO_CODIGO
-    return normalizar_codigo(valor, 9).startswith(config.DEPARTAMENTO_CODIGO)
+        return normalizar_codigo(valor, 5) == area.actual().departamento_codigo
+    return normalizar_codigo(valor, 9).startswith(area.actual().departamento_codigo)
 
 
 def leer_dbf(path: Path):

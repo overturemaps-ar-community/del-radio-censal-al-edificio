@@ -15,7 +15,7 @@ no puede saber, en [`LIMITACIONES.md`](LIMITACIONES.md).
 | Overture Maps, release `2026-07-22.0` | Edificios (footprints) y lugares (POIs) |
 | GlobalBuildingAtlas (GBA) | Altura de cada edificio y edificios que faltan en Overture |
 
-Parámetros: todos en `config.py`.
+Parámetros del método en `config.py`; zona procesada (bbox, departamento, proyección) en `area.py`.
 
 ## 2. Edificios y alturas
 

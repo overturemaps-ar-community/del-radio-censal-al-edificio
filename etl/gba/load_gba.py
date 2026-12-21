@@ -25,6 +25,7 @@ sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "../.
 
 from sqlalchemy import text
 
+import area
 import config
 from database.connection.database import get_database_url, get_engine, get_session
 from etl.commons import registrar_snapshot
@@ -45,7 +46,7 @@ DDL_GBA = """
 def cargar_gba(engine, snapshot_id):
     import duckdb
 
-    parquet_path = config.GBA_DIR / "gba_buildings_mardelplata.parquet"
+    parquet_path = area.actual().gba_parquet
     if not parquet_path.exists():
         raise FileNotFoundError(
             f"No se encuentra {parquet_path}\n"

@@ -112,6 +112,7 @@ Uso:
 import hashlib
 import os
 import pathlib
+import re
 import sys
 import time
 
@@ -119,6 +120,7 @@ sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")
 
 from sqlalchemy import text
 
+import area
 import config
 from database.connection.database import get_engine
 from etl.h3.features_censo import construir_paso_features_censo
@@ -127,16 +129,20 @@ OVERTURE_SQL_DIR = pathlib.Path(__file__).parent / "overture"
 GBA_SQL_DIR = pathlib.Path(__file__).parent / "gba"
 H3_SQL_DIR = pathlib.Path(__file__).parent / "h3"
 
-# Conversion conservadora metros -> grados para el pre-filtro de
-# etl/overture/02_join_buildings_places.sql (ver comentario de cabecera de ese
-# archivo). 1 grado de longitud en el bbox del proyecto (lat ~-37.7 a -38.24)
-# mide entre 111.320*cos(37.70) ~ 88.150 m y 111.320*cos(38.24) ~ 87.560 m --
-# el peor caso (menos metros por grado) es ~87.560. Se usa 70.000 m/grado, mas
-# conservador todavia (deja margen de sobra), para construir un pre-filtro que
-# NUNCA sea mas chico que la tolerancia real: si algun dia se sube
-# POI_MATCH_TOLERANCE_M bastante, este margen sigue siendo seguro sin tener
-# que retocar la constante.
-POI_PREFILTRO_M_POR_GRADO = 70_000.0
+# Parametros que dependen del area y que cualquier paso SQL puede usar: se
+# agregan a los params de un paso solo si su SQL los menciona (ver
+# params_comunes_del_paso). Hoy: srid_metrico, la zona UTM del area para
+# calcular areas en m2 (antes, 32721 fijo en 7 archivos SQL).
+def params_comunes(area_actual):
+    return {"srid_metrico": area_actual.epsg_metrico}
+
+
+def params_comunes_del_paso(sql, comunes):
+    """Los params comunes que el SQL del paso usa como bind (:nombre, no ::cast)."""
+    return {
+        nombre: valor for nombre, valor in comunes.items()
+        if re.search(rf"(?<!:):{nombre}\b", sql)
+    }
 
 
 def construir_pasos(engine, snapshot_id_overture, snapshot_id_censo):
@@ -161,7 +167,7 @@ def construir_pasos(engine, snapshot_id_overture, snapshot_id_censo):
     """
     pasos = []
 
-    poi_prefiltro_grados = config.POI_MATCH_TOLERANCE_M / POI_PREFILTRO_M_POR_GRADO
+    poi_prefiltro_grados = area.actual().poi_prefiltro_grados(config.POI_MATCH_TOLERANCE_M)
 
     if config.USAR_GBA:
         pasos.append((GBA_SQL_DIR / "01_conflation_faltantes.sql", {
@@ -289,8 +295,8 @@ def construir_pasos(engine, snapshot_id_overture, snapshot_id_censo):
         "snapshot_id": snapshot_id_overture,
     }))
     pasos.append((OVERTURE_SQL_DIR / "07_marcos_zonas_demo.sql", {
-        "etiquetas": [etiqueta for etiqueta, _ in config.MARCOS_ZONAS_DEMO],
-        "codigos": [codigo for _, codigo in config.MARCOS_ZONAS_DEMO],
+        "etiquetas": [etiqueta for etiqueta, _ in area.actual().marcos_zonas_demo],
+        "codigos": [codigo for _, codigo in area.actual().marcos_zonas_demo],
         "censo_year": config.CENSO_YEAR,
     }))
     pasos.append((OVERTURE_SQL_DIR / "08_capas_altura.sql", {}))
@@ -349,10 +355,11 @@ def obtener_snapshot_vigente(engine, dataset):
 def main():
     engine = get_engine()
 
-    poi_prefiltro_grados = config.POI_MATCH_TOLERANCE_M / POI_PREFILTRO_M_POR_GRADO
+    poi_prefiltro_grados = area.actual().poi_prefiltro_grados(config.POI_MATCH_TOLERANCE_M)
 
     print("=" * 64)
     print("Pipeline dasimetrico (unificado)")
+    print(f"  area:               {area.actual().nombre} (proyeccion metrica {area.actual().crs_metrico})")
     print(f"  GBA (altura real):  {'activado' if config.USAR_GBA else 'desactivado'}")
     print(f"  filtro de area:     {config.AREA_MIN_M2} - {config.AREA_MAX_M2} m2")
     print(f"  tolerancia POI:     {config.POI_MATCH_TOLERANCE_M} m "
@@ -382,6 +389,7 @@ def main():
     pasos = construir_pasos(engine, snapshot_id_overture, snapshot_id_censo)
     inicio = time.time()
 
+    comunes = params_comunes(area.actual())
     for paso in pasos:
         # Ver el docstring de construir_pasos() para el formato de las tuplas
         # de 2 vs. 3 posiciones.
@@ -400,7 +408,7 @@ def main():
         # Cada paso va en su propia transaccion: si uno falla, los
         # anteriores quedan aplicados y se puede retomar desde ahi.
         with engine.begin() as conn:
-            conn.execute(text(sql), params)
+            conn.execute(text(sql), {**params_comunes_del_paso(sql, comunes), **params})
 
         print(f"  ok ({time.time() - t0:.1f}s)")
 

@@ -1,4 +1,4 @@
--- 01 - Area de footprint (en m2, proyectando a UTM 21S) y filtro de ruido no
+-- 01 - Area de footprint (en m2, proyectando a la zona UTM del area) y filtro de ruido no
 -- residencial. Overture Buildings no permite distinguir residencial de
 -- no-residencial por atributos (class/subtype), asi que el area del
 -- footprint es el proxy usado: area muy chica => fragmento/ruido; area muy
@@ -50,7 +50,7 @@ ALTER TABLE overture.buildings ADD COLUMN IF NOT EXISTS poblacion_estimada doubl
 ALTER TABLE overture.buildings ADD COLUMN IF NOT EXISTS area_x_pisos double precision;
 
 UPDATE overture.buildings
-SET area_m2 = ST_Area(ST_Transform(geom, 32721));
+SET area_m2 = ST_Area(ST_Transform(geom, :srid_metrico));
 
 UPDATE overture.buildings
 SET area_x_pisos = area_m2 * COALESCE(pisos_estimados, 1)

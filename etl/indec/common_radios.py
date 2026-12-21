@@ -9,13 +9,13 @@ Decisiones de diseno, y por que:
 
 1. **Filtro al departamento antes de tocar la base.** Los shapefiles de
    indicadores de INDEC son NACIONALES (~52.000 radios de todo el pais).
-   Este proyecto solo carga General Pueyrredon (`config.DEPARTAMENTO_CODIGO`),
+   Este proyecto solo carga General Pueyrredon (`area.actual().departamento_codigo`),
    asi que filtrar primero por el prefijo del REDCODE evita recorrer ~51.000
    filas para tirarlas, y evita imprimir un "radio no encontrado" por cada una.
 
    El REDCODE de INDEC es `PPDDDFFRR`: 2 digitos de provincia + 3 de
    departamento + 2 de fraccion + 2 de radio. Sus primeros 5 caracteres son
-   exactamente `config.DEPARTAMENTO_CODIGO` ("06357").
+   exactamente `area.actual().departamento_codigo` ("06357").
 
 2. **Se lee sin geometria** (`ignore_geometry=True`). Estos shapefiles solo
    aportan atributos: la geometria del radio ya la cargo
@@ -34,6 +34,7 @@ lotes e idempotencia.
 
 import geopandas as gpd
 
+import area
 import config
 from database.connection.database import get_session
 from database.models.geo import GeoEntity, GeoEntityType
@@ -146,17 +147,17 @@ def leer_indicadores_del_departamento(ruta_relativa: str):
     df = df.assign(_redcode=codigos)
     total_nacional = len(df)
 
-    df = df[df["_redcode"].str.startswith(config.DEPARTAMENTO_CODIGO)]
+    df = df[df["_redcode"].str.startswith(area.actual().departamento_codigo)]
     if df.empty:
         raise ValueError(
             f"{shapefile.name}: ninguna fila con REDCODE que empiece en "
-            f"{config.DEPARTAMENTO_CODIGO} ({config.DEPARTAMENTO_NOMBRE}) sobre "
-            f"{total_nacional} filas. Revisar config.DEPARTAMENTO_CODIGO o el "
+            f"{area.actual().departamento_codigo} ({area.actual().departamento_nombre}) sobre "
+            f"{total_nacional} filas. Revisar area.actual().departamento_codigo o el "
             f"formato del REDCODE en el shapefile."
         )
 
     print(f"    {total_nacional:,} filas en el shapefile -> "
-          f"{len(df):,} de {config.DEPARTAMENTO_NOMBRE}.")
+          f"{len(df):,} de {area.actual().departamento_nombre}.")
     return df
 
 

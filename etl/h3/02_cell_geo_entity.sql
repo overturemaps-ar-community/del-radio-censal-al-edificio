@@ -29,14 +29,14 @@
 -- de nuevo debe refrescar fraccion_area/es_dominante, no dejarlos
 -- desactualizados. Nunca DROP TABLE.
 
--- UTM (EPSG:32721, config.CRS_METRICO) para area exacta en m2. Ambos lados
+-- UTM del area (area.Area.epsg_metrico, inyectado por run_pipeline.py) para area exacta en m2. Ambos lados
 -- se materializan en temp tables CON SU PROPIO indice GIST antes del join,
 -- para no repetir ST_Transform() por cada par candidato.
 CREATE TEMP TABLE cell_utm AS
 SELECT
     h3_index,
-    ST_Transform(geom, 32721)               AS geom_utm,
-    ST_Area(ST_Transform(geom, 32721))      AS area_celda_m2
+    ST_Transform(geom, :srid_metrico)               AS geom_utm,
+    ST_Area(ST_Transform(geom, :srid_metrico))      AS area_celda_m2
 FROM h3.cell;
 
 CREATE INDEX ix_cell_utm_geom ON cell_utm USING GIST (geom_utm);
@@ -46,7 +46,7 @@ CREATE TEMP TABLE entidad_utm AS
 SELECT
     id AS geo_entity_id,
     type_id,
-    ST_Transform(geom, 32721) AS geom_utm
+    ST_Transform(geom, :srid_metrico) AS geom_utm
 FROM geo.geo_entity
 WHERE type_id IN (3, 5);   -- 3=departamento, 5=radio censal
 
