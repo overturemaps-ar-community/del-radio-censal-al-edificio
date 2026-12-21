@@ -8,9 +8,12 @@
 #   docker compose down          (apaga, conserva los datos en el volumen)
 #   docker compose down -v       (apaga y BORRA los datos - hay que re-correr el ETL)
 
-# Nombre fijo del proyecto: los contenedores y el volumen son los mismos
-# aunque el repo se clone en una carpeta con otro nombre.
-name: radio-edificio
+# Nombre de la instancia (INSTANCIA en .env, default "radio-edificio"): los
+# contenedores y el volumen se llaman igual aunque el repo se clone en otra
+# carpeta. Para tener una segunda base en paralelo (por ejemplo, una de
+# desarrollo sin tocar la de referencia), usar otra INSTANCIA y otros
+# POSTGRES_PORT / PGADMIN_PORT en el .env de esa copia del repo.
+name: ${INSTANCIA:-radio-edificio}
 
 services:
   db:
@@ -22,7 +25,7 @@ services:
     build:
       context: ./docker
       dockerfile: Dockerfile
-    container_name: radio-edificio-db
+    container_name: ${INSTANCIA:-radio-edificio}-db
     platform: linux/amd64
     restart: unless-stopped
     env_file:
@@ -52,7 +55,7 @@ services:
 
   pgadmin:
     image: dpage/pgadmin4:latest
-    container_name: radio-edificio-pgadmin
+    container_name: ${INSTANCIA:-radio-edificio}-pgadmin
     restart: unless-stopped
     env_file:
       - .env
@@ -69,4 +72,4 @@ services:
 
 volumes:
   pgdata:
-    name: radio-edificio-pgdata
+    name: ${INSTANCIA:-radio-edificio}-pgdata
