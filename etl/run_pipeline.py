@@ -211,7 +211,7 @@ def construir_pasos(engine, snapshot_id_overture, snapshot_id_censo):
     # paso de aca hace DROP: 01 solo agrega celdas nuevas, 02/03 son
     # UPSERT/UPDATE incrementales.
     pasos.append((H3_SQL_DIR / "01_generar_celdas.sql", {
-        "cobertura": config.H3_COBERTURA,
+        "cobertura": area.actual().cobertura_h3,
         "resolucion": config.H3_RESOLUCION_BASE,
     }))
     pasos.append((H3_SQL_DIR / "02_cell_geo_entity.sql", {}))

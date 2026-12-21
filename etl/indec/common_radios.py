@@ -79,7 +79,7 @@ def leer_indicadores(dataset: str):
     """
     departamentos = area.actual().departamentos
     print(f"  Leyendo {fuente.origen(dataset).name}...")
-    df = fuente.leer(dataset, departamentos, geometria=False)
+    df = fuente.leer(dataset, departamentos, geometria=False, radios=area.actual().radios or None)
     df = df.assign(_redcode=fuente.redcodes(df)) if len(df) else df.assign(_redcode=[])
     print(f"    {len(df):,} filas de {area.actual().nombre}.")
     return df

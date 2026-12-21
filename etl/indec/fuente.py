@@ -13,6 +13,10 @@ Dos formatos de entrada, con el mismo resultado:
 filtro, ya acotadas a los departamentos o provincias pedidos.
 """
 
+import hashlib
+import shutil
+import tempfile
+import urllib.request
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -50,6 +54,20 @@ DATASETS = {
 }
 
 INDICADORES = ("hogares", "personas", "transporte", "estratificacion", "entorno")
+
+# SHA-256 de cada archivo del Release config.INDEC_RELEASE_URL
+# (indec-censo2022-v1). Fijados aca, y no leidos del SHA256SUMS del Release,
+# para que un archivo reemplazado alla no pase el control.
+SHA256_RELEASE = {
+    "Censo2022.parquet": "fd74a6e2ded8e8e5dbc35b12f99a48cea23ec0dcff02bde1c5b7d20584319ead",
+    "Departamentos_2010.parquet": "22d5bb5e1bcb6b673d02a5cd30496873c0069b31e2e581188dc3b99f3b175607",
+    "EntornoUrbano_2022.parquet": "318b3b253a5bfc54b8db1b5f4088feaba5b2a130bbe9bdd564fe93ddd925073e",
+    "EstratificacionRadios_2022.parquet": "0779ecc01b46c5601d7553f765fad981e6af541640e4749083843ae215237d7a",
+    "IndicadoresHogares_2022.parquet": "fceaa8cf727b2be33a28d08ff1caad5e2b67854cfc1cedec75402efbea6fb411",
+    "IndicadoresPersonas_2022.parquet": "9eda3086db38b46bdeb30a1e15b4ef10b6c8ce28b5848c3e1717f81e2fc4700d",
+    "Provincias_2010.parquet": "69f705754e4ff1c8236e5dc275d3271ead84b87d26620c2086c81849a972d6bd",
+    "UsoTransporte_2022.parquet": "227791332cb109e78a4218224e15f59b78facf28510ee81dee198dc1d04d9fb7",
+}
 
 
 def normalizar_redcode(valor) -> str:
@@ -134,7 +152,53 @@ def origen(clave: str) -> Path:
     )
 
 
-def leer(clave: str, codigos, *, geometria: bool = True):
+def sha256(ruta: Path) -> str:
+    h = hashlib.sha256()
+    with open(ruta, "rb") as f:
+        for bloque in iter(lambda: f.read(1 << 20), b""):
+            h.update(bloque)
+    return h.hexdigest()
+
+
+def descargar_release(destino: Path | None = None, url_base: str | None = None) -> list[Path]:
+    """Baja del Release de datos los parquet nacionales que falten.
+
+    Verifica el SHA-256 de cada archivo contra SHA256_RELEASE antes de dejarlo
+    en `destino` (por defecto config.INDEC_PARQUET_DIR). Un archivo que ya
+    esta no se vuelve a bajar. Devuelve los archivos bajados.
+    """
+    destino = Path(destino or config.INDEC_PARQUET_DIR)
+    url_base = (url_base or config.INDEC_RELEASE_URL).rstrip("/")
+    destino.mkdir(parents=True, exist_ok=True)
+    bajados = []
+    for nombre, esperado in SHA256_RELEASE.items():
+        final = destino / nombre
+        if final.exists():
+            continue
+        print(f"  bajando {nombre}...")
+        with tempfile.NamedTemporaryFile(dir=destino, suffix=".part", delete=False) as tmp:
+            parcial = Path(tmp.name)
+            try:
+                with urllib.request.urlopen(f"{url_base}/{nombre}", timeout=120) as resp:
+                    shutil.copyfileobj(resp, tmp)
+            except Exception:
+                parcial.unlink(missing_ok=True)
+                raise
+        obtenido = sha256(parcial)
+        if obtenido != esperado:
+            parcial.unlink(missing_ok=True)
+            raise ValueError(f"{nombre}: SHA-256 {obtenido}, se esperaba {esperado}")
+        parcial.replace(final)
+        bajados.append(final)
+    return bajados
+
+
+def censo_nacional_disponible() -> bool:
+    """True si estan los 8 parquet nacionales en config.INDEC_PARQUET_DIR."""
+    return all(ruta_parquet(c).exists() for c in DATASETS)
+
+
+def leer(clave: str, codigos, *, geometria: bool = True, radios=None):
     """Lee un dataset del INDEC acotado a `codigos` (departamentos o provincias).
 
     Args:
@@ -142,10 +206,21 @@ def leer(clave: str, codigos, *, geometria: bool = True):
         codigos: codigos de departamento (5 digitos) o de provincia (2), segun
             el filtro del dataset.
         geometria: si False, devuelve un DataFrame sin geometria.
+        radios: si se pasa (codigos de 9 digitos), solo esas filas. Vale para
+            el censo y los indicadores.
 
     Devuelve las columnas originales mas la de filtro. Puede devolver cero
     filas: algunos datasets (transporte) no cubren todo el pais.
     """
+    if radios and clave not in ("censo", *INDICADORES):
+        raise ValueError(f"{clave} no tiene radios: no se puede filtrar por radio")
+    df = _leer(clave, codigos, geometria=geometria)
+    if radios:
+        df = df[redcodes(df).isin(set(radios))].reset_index(drop=True)
+    return df
+
+
+def _leer(clave: str, codigos, *, geometria: bool):
     dataset = DATASETS[clave]
     codigos = sorted({str(c) for c in codigos})
     if not codigos:

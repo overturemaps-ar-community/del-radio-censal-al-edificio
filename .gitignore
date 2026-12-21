@@ -9,6 +9,9 @@ data/*
 # Salidas del visor web (se generan con make web)
 web/data/
 
+# Resultados de process_area.py
+results/
+
 # Python
 venv/
 .venv/

@@ -33,6 +33,32 @@ qgis/                Proyecto QGIS
 | `make web` / `make web-serve` | Exporta el visor a `web/data/` y lo sirve en `localhost:8000` |
 | `make up` / `make down` / `make clean` | Levanta, apaga o borra la base |
 
+## Procesar un bbox (en construcción, etapa 4)
+
+```bash
+venv/bin/python process_area.py --bbox="-59.16,-37.35,-59.08,-37.29" --output=results/ --solo-area
+```
+
+El bbox va con `=` y entre comillas: si no, el signo menos se confunde con una
+opción. Hoy solo calcula el área efectiva y escribe
+`results/<slug>/area.json` y `seleccion.json`, sin tocar la base:
+
+1. Valida el bbox: dentro de la Argentina y hasta `config.MAX_AREA_PEDIDA_KM2`.
+2. Elige los radios censales que tocan el bbox ensanchado en
+   `config.MARGEN_RADIOS_M` (200 m, más que una celda H3).
+3. El área efectiva son esos radios completos, hasta
+   `config.MAX_AREA_EFECTIVA_KM2`. El bbox de descarga los cubre con
+   `config.MARGEN_DESCARGA_M` de margen.
+
+Si falta el censo nacional en `data/indec/`, lo baja del Release
+`indec-censo2022-v1` y verifica cada archivo con el SHA-256 fijado en
+`etl/indec/fuente.py`.
+
+Los scripts del pipeline toman el área de la variable `AREA_ARCHIVO` (ruta a
+un `area.json`); sin ella, el área es Mar del Plata. Con un área de bbox, el
+INDEC carga solo los radios elegidos y la grilla H3 sale de ellos (modo
+`radios` de `etl/h3/01_generar_celdas.sql`).
+
 ## Orden del pipeline (`etl/run_pipeline.py`)
 
 | # | Archivo | Qué hace |

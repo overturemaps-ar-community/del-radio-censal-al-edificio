@@ -11,6 +11,10 @@
 --                          administrativa cargada (geo.geo_entity type_id=3).
 --                          Modo activo, el unico implementado hoy -- cubre el
 --                          alcance actual del proyecto (Mar del Plata).
+--   'radios'           -- todas las celdas de los radios censales cargados
+--                          (type_id=5). Es el modo de un area pedida por bbox
+--                          (process_area.py): ahi se cargan solo los radios
+--                          que toca el bbox, no el departamento entero.
 --   'con_datos'        -- solo celdas con edificios o POIs. Declarado para
 --                          cuando el alcance escale a nivel nacional, pero no
 --                          implementado todavia: no tiene sentido filtrar por
@@ -73,6 +77,32 @@ BEGIN
         GET DIAGNOSTICS v_insertadas = ROW_COUNT;
         RAISE NOTICE 'h3.cell (modo departamento): % celdas nuevas insertadas.', v_insertadas;
 
+    ELSIF v_cobertura = 'radios' THEN
+        INSERT INTO h3.cell (h3_index, resolution, geom, centroid, area_m2,
+                              parent_r9, parent_r8, parent_r7, tipo_celda)
+        SELECT
+            c.h3index::bigint,
+            v_resolucion,
+            h3_cell_to_boundary(c.h3index)::geometry,
+            h3_cell_to_lat_lng(c.h3index)::geometry,
+            h3_cell_area(c.h3index, 'm^2'),
+            h3_cell_to_parent(c.h3index, 9)::bigint,
+            h3_cell_to_parent(c.h3index, 8)::bigint,
+            h3_cell_to_parent(c.h3index, 7)::bigint,
+            'radios'
+        FROM (
+            -- DISTINCT por el mismo motivo que en 'departamento': dos radios
+            -- vecinos no generan la misma celda (el centro cae en uno solo),
+            -- pero se deja por seguridad ante geometrias superpuestas.
+            SELECT DISTINCT h3_polygon_to_cells(e.geom, v_resolucion) AS h3index
+            FROM geo.geo_entity e
+            WHERE e.type_id = 5
+        ) c
+        ON CONFLICT (h3_index) DO NOTHING;
+
+        GET DIAGNOSTICS v_insertadas = ROW_COUNT;
+        RAISE NOTICE 'h3.cell (modo radios): % celdas nuevas insertadas.', v_insertadas;
+
     ELSIF v_cobertura = 'con_datos' THEN
         RAISE NOTICE 'H3_COBERTURA=con_datos: no implementado todavia. No se genero ninguna celda por este modo.';
 
@@ -80,7 +110,7 @@ BEGIN
         RAISE NOTICE 'H3_COBERTURA=con_datos+corona: no implementado todavia. No se genero ninguna celda por este modo.';
 
     ELSE
-        RAISE EXCEPTION 'config.H3_COBERTURA invalido: "%". Valores validos: departamento | con_datos | con_datos+corona', v_cobertura;
+        RAISE EXCEPTION 'config.H3_COBERTURA invalido: "%". Valores validos: departamento | radios | con_datos | con_datos+corona', v_cobertura;
     END IF;
 END $$;
 

@@ -5,10 +5,11 @@ departamento, proyeccion metrica, nombres de los archivos descargados, radios
 de la demo), separado de config.py, que queda solo con los parametros del
 metodo (umbrales, pesos, resolucion H3, releases de las fuentes).
 
-Hoy hay una unica area definida, MAR_DEL_PLATA, con exactamente los valores
-que antes vivian en config.py: el resultado del pipeline no cambia. El
-procesamiento por bounding box (process_area.py, etapa 4 del roadmap) va a
-construir un Area a partir del bbox pedido y activarla con `establecer()`.
+Hay un area fija, MAR_DEL_PLATA, con los valores que antes vivian en
+config.py. Un area pedida por bbox la arma seleccion_area.py y se guarda en un
+area.json: como el pipeline corre en varios procesos (build_all.sh), cada uno
+la lee de la variable de entorno AREA_ARCHIVO. Sin esa variable, el area es
+MAR_DEL_PLATA.
 
 Uso desde cualquier script:
 
@@ -17,7 +18,9 @@ Uso desde cualquier script:
     a.bbox.xmin, a.epsg_metrico, a.buildings_parquet
 """
 
+import json
 import math
+import os
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -73,6 +76,13 @@ class BBox:
     def como_dict(self) -> dict:
         return {"xmin": self.xmin, "ymin": self.ymin, "xmax": self.xmax, "ymax": self.ymax}
 
+    def como_texto(self) -> str:
+        return f"{self.xmin},{self.ymin},{self.xmax},{self.ymax}"
+
+    def contiene(self, otro: "BBox") -> bool:
+        return (self.xmin <= otro.xmin and self.ymin <= otro.ymin
+                and otro.xmax <= self.xmax and otro.ymax <= self.ymax)
+
 
 def epsg_utm(lon: float, lat: float) -> int:
     """Codigo EPSG de la zona UTM (WGS84) que contiene el punto.
@@ -124,6 +134,11 @@ class Area:
     # digitos). Los va a completar process_area.py (etapa 4) a partir de los
     # radios que toca el bbox.
     otros_departamentos: tuple[str, ...] = field(default=())
+    # Solo para un area pedida por bbox: el bbox tal como se pidio (`bbox` es
+    # el de descarga, que cubre los radios completos) y los radios elegidos.
+    # Con `radios` vacio se cargan todos los radios de los departamentos.
+    bbox_pedido: BBox | None = None
+    radios: tuple[str, ...] = field(default=())
 
     def __post_init__(self):
         if not self.slug or not all(c.isalnum() or c in "-_" for c in self.slug):
@@ -131,6 +146,9 @@ class Area:
         for codigo in (self.departamento_codigo, *self.otros_departamentos):
             if len(codigo) != 5 or not codigo.isdigit():
                 raise ValueError(f"codigo de departamento invalido {codigo!r}: deben ser 5 digitos")
+        for codigo in self.radios:
+            if len(codigo) != 9 or not codigo.isdigit():
+                raise ValueError(f"codigo de radio invalido {codigo!r}: deben ser 9 digitos")
 
     @property
     def departamentos(self) -> tuple[str, ...]:
@@ -141,6 +159,52 @@ class Area:
     def provincias(self) -> tuple[str, ...]:
         """Codigos de las provincias de esos departamentos (2 primeros digitos)."""
         return tuple(sorted({d[:2] for d in self.departamentos}))
+
+    @property
+    def cobertura_h3(self) -> str:
+        """Modo de 01_generar_celdas.sql: las celdas de los radios elegidos, o
+        las del departamento entero si se carga completo."""
+        return "radios" if self.radios else config.H3_COBERTURA
+
+    def como_dict(self) -> dict:
+        return {
+            "slug": self.slug,
+            "nombre": self.nombre,
+            "bbox": self.bbox.como_dict(),
+            "bbox_pedido": self.bbox_pedido.como_dict() if self.bbox_pedido else None,
+            "provincia_codigo": self.provincia_codigo,
+            "provincia_nombre": self.provincia_nombre,
+            "departamento_codigo": self.departamento_codigo,
+            "departamento_nombre": self.departamento_nombre,
+            "otros_departamentos": list(self.otros_departamentos),
+            "marcos_zonas_demo": [list(m) for m in self.marcos_zonas_demo],
+            "radios": list(self.radios),
+        }
+
+    @classmethod
+    def desde_dict(cls, d: dict) -> "Area":
+        return cls(
+            slug=d["slug"],
+            nombre=d["nombre"],
+            bbox=BBox(**d["bbox"]),
+            bbox_pedido=BBox(**d["bbox_pedido"]) if d.get("bbox_pedido") else None,
+            provincia_codigo=d["provincia_codigo"],
+            provincia_nombre=d["provincia_nombre"],
+            departamento_codigo=d["departamento_codigo"],
+            departamento_nombre=d["departamento_nombre"],
+            otros_departamentos=tuple(d.get("otros_departamentos", ())),
+            marcos_zonas_demo=tuple(tuple(m) for m in d.get("marcos_zonas_demo", ())),
+            radios=tuple(d.get("radios", ())),
+        )
+
+    def guardar(self, ruta: Path) -> None:
+        ruta = Path(ruta)
+        ruta.parent.mkdir(parents=True, exist_ok=True)
+        ruta.write_text(json.dumps(self.como_dict(), ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+    @classmethod
+    def cargar(cls, ruta: Path) -> "Area":
+        return cls.desde_dict(json.loads(Path(ruta).read_text(encoding="utf-8")))
 
     @property
     def epsg_metrico(self) -> int:
@@ -192,16 +256,27 @@ MAR_DEL_PLATA = Area(
     ),
 )
 
-_actual = MAR_DEL_PLATA
+# Variable de entorno con la ruta del area.json de la corrida.
+VARIABLE_AREA = "AREA_ARCHIVO"
+
+_actual: Area | None = None
 
 
 def actual() -> Area:
-    """Area activa de esta corrida (por defecto, MAR_DEL_PLATA)."""
+    """Area activa de esta corrida.
+
+    La de establecer(), si se llamo; si no, la del archivo de AREA_ARCHIVO; si
+    no, MAR_DEL_PLATA.
+    """
+    global _actual
+    if _actual is None:
+        ruta = os.environ.get(VARIABLE_AREA)
+        _actual = Area.cargar(ruta) if ruta else MAR_DEL_PLATA
     return _actual
 
 
 def establecer(nueva: Area) -> None:
-    """Cambia el area activa. Lo va a usar process_area.py (etapa 4)."""
+    """Cambia el area activa de este proceso."""
     global _actual
     if not isinstance(nueva, Area):
         raise TypeError(f"se esperaba un Area, llego {type(nueva).__name__}")

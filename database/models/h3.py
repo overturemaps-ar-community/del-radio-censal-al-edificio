@@ -83,7 +83,7 @@ class Cell(Base):
     tipo_celda = Column(
         Text,
         nullable=False,
-        comment="'departamento' | 'con_datos' | 'corona' -- ver config.H3_COBERTURA",
+        comment="'departamento' | 'radios' | 'con_datos' | 'corona' -- ver config.H3_COBERTURA",
     )
     creada_en = Column(DateTime(timezone=True), nullable=False, server_default=func.now())
 

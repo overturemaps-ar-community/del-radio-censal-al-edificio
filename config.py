@@ -150,6 +150,9 @@ H3_RESOLUCIONES_ROLLUP = [9, 8, 7]
 #   "departamento"      -- todas las celdas que intersectan la geometria
 #                          administrativa cargada (alcance actual, Mar del
 #                          Plata: 154.041 celdas en res 10).
+#   "radios"            -- celdas de los radios cargados. Lo elige solo
+#                          Area.cobertura_h3 cuando el area es un bbox
+#                          (process_area.py): no hace falta tocarlo aca.
 #   "con_datos"         -- solo celdas con edificios o POIs (escala nacional).
 #   "con_datos+corona"  -- lo anterior + h3_grid_disk(k) alrededor (negativos
 #                          para ML).
@@ -160,4 +163,32 @@ H3_COBERTURA = "departamento"
 # k (numero de anillos) para el modo "con_datos+corona". Sin efecto mientras
 # H3_COBERTURA no sea ese modo.
 H3_CORONA_K = 2
+
+# ---------------------------------------------------------------------------
+# Procesamiento por bbox (process_area.py, seleccion_area.py)
+# ---------------------------------------------------------------------------
+# Topes provisorios hasta medir en la etapa 6 del roadmap. Los de area efectiva
+# y edificios equivalen a lo ya probado con el partido de General Pueyrredon
+# (1.460 km2 y 474.521 edificios).
+MAX_AREA_PEDIDA_KM2 = 100.0
+MAX_AREA_EFECTIVA_KM2 = 1500.0
+MAX_EDIFICIOS = 500_000
+
+# Se toman los radios que tocan el bbox ensanchado en este margen. 200 m es
+# mas que el diametro de una celda H3 de resolucion 10 (~150 m): asi entran
+# todos los radios que tocan alguna celda del borde del bbox.
+MARGEN_RADIOS_M = 200.0
+
+# Margen alrededor de los radios elegidos para descargar edificios y lugares:
+# los que estan sobre el borde de un radio no quedan afuera.
+MARGEN_DESCARGA_M = 100.0
+
+# Envolvente de la Argentina continental, Tierra del Fuego y Malvinas (grados).
+ARGENTINA_BBOX = (-73.6, -55.1, -53.6, -21.7)
+
+# Release de datos con el censo nacional en GeoParquet (etapa 3).
+INDEC_RELEASE_URL = (
+    "https://github.com/overturemaps-ar-community/del-radio-censal-al-edificio/"
+    "releases/download/indec-censo2022-v1"
+)
 

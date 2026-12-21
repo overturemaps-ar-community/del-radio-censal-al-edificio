@@ -30,12 +30,16 @@ from etl.indec import fuente
 
 def main():
     codigos = area.actual().departamentos
+    radios = area.actual().radios
     print(f"Leyendo {fuente.origen('censo').name}...")
-    gdf = fuente.leer("censo", codigos)
+    gdf = fuente.leer("censo", codigos, radios=radios or None)
     print(f"  {len(gdf)} radios de {len(codigos)} departamento(s).")
     sin_radios = set(codigos) - set(gdf["dpto"])
     if sin_radios:
         raise ValueError(f"Departamentos sin radios en el censo: {sorted(sin_radios)}")
+    if radios and len(gdf) != len(set(radios)):
+        faltan = sorted(set(radios) - set(gdf["REDCODE"]))
+        raise ValueError(f"{len(faltan)} radios del area no estan en el censo: {faltan[:5]}...")
 
     session = get_session()
     try:
