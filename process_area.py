@@ -1,25 +1,52 @@
 """Procesa un bbox: de las coordenadas a una carpeta de resultados.
 
-    python process_area.py --bbox="-59.16,-37.35,-59.08,-37.29" --output=results/ --solo-area
+    python process_area.py --bbox="-57.56,-38.01,-57.53,-37.99"
+    python process_area.py --bbox="-57.56,-38.01,-57.53,-37.99" --solo-area
 
-Bloque 1 de la etapa 4 (hoy): con --solo-area calcula el area efectiva (los
-radios censales completos que toca el bbox), controla los topes y escribe
-<output>/<slug>/area.json y seleccion.json, sin tocar la base. El pipeline
-completo (base, carga, calculo, controles y exportacion) llega en el bloque 2.
+El bbox va con "=" y entre comillas: si no, el signo menos se confunde con una
+opcion.
 
-El area.json es el que leen los scripts del pipeline con la variable de
-entorno AREA_ARCHIVO (ver area.py).
+Pasos:
+ 1. Area efectiva: los radios censales completos que toca el bbox, con sus
+    topes (seleccion_area.py). Con --solo-area termina aca.
+ 2. Base propia de la corrida, radio_<slug>, en el mismo Postgres del .env.
+    Si ya existe, se corta: --rehacer la borra y la crea de nuevo (solo bases
+    radio_bbox_*; la de desarrollo nunca se toca).
+ 3. Los mismos scripts que build_all.sh, con AREA_ARCHIVO y POSTGRES_DB
+    apuntando a esta corrida: INDEC (solo los radios elegidos), descarga y
+    carga de Overture (con el tope de edificios en el medio) y de GBA, el
+    pipeline y verify.py.
+
+Deja en <output>/<slug>/: area.json, seleccion.json, corrida.log,
+tiempos.json (duracion de cada paso, se escribe aunque falle) y
+resumen.json (totales de la base al terminar). La exportacion al visor llega
+en el bloque 3 de la etapa 4.
+
+Los archivos descargados (data/overture_raw, data/gba_raw) llevan el slug en
+el nombre y se reutilizan si se vuelve a pedir el mismo bbox.
 """
 
 import argparse
 import json
+import os
+import subprocess
 import sys
+import time
+from datetime import datetime, timezone
+from decimal import Decimal
 from pathlib import Path
 
 import config
 from area import BBox
 from etl.indec import fuente
 from seleccion_area import AreaInvalida, seleccionar
+
+RAIZ = Path(__file__).resolve().parent
+PREFIJO_BASE = "radio_"
+
+
+class FalloPaso(RuntimeError):
+    pass
 
 
 def argumentos(argv=None):
@@ -30,7 +57,124 @@ def argumentos(argv=None):
     p.add_argument("--output", default="results", help="carpeta de resultados (por defecto results/)")
     p.add_argument("--solo-area", action="store_true",
                    help="solo calcula el area efectiva y escribe area.json, sin correr el pipeline")
+    p.add_argument("--rehacer", action="store_true",
+                   help="si la base de esta corrida ya existe, borrarla y empezar de cero")
     return p.parse_args(argv)
+
+
+def nombre_base(slug: str) -> str:
+    return f"{PREFIJO_BASE}{slug}".lower()
+
+
+def _engine_mantenimiento():
+    """Engine contra la base 'postgres' del mismo servidor, para crear y borrar bases."""
+    from sqlalchemy import create_engine
+    from sqlalchemy.engine import make_url
+
+    from database.connection.database import get_database_url
+    url = make_url(get_database_url()).set(database="postgres")
+    return create_engine(url, isolation_level="AUTOCOMMIT", pool_pre_ping=True)
+
+
+def preparar_base(nombre: str, rehacer: bool) -> None:
+    from sqlalchemy import text
+
+    if not nombre.startswith(f"{PREFIJO_BASE}bbox_"):
+        raise ValueError(f"nombre de base inesperado {nombre!r}: solo se manejan bases {PREFIJO_BASE}bbox_*")
+    engine = _engine_mantenimiento()
+    try:
+        with engine.connect() as conn:
+            existe = conn.execute(text("SELECT 1 FROM pg_database WHERE datname = :n"), {"n": nombre}).scalar()
+            if existe and not rehacer:
+                raise FalloPaso(
+                    f"La base {nombre} ya existe (de una corrida anterior de este bbox). "
+                    f"Para borrarla y empezar de cero: --rehacer."
+                )
+            if existe:
+                print(f"  borrando la base {nombre} (--rehacer)...")
+                conn.execute(text(f'DROP DATABASE "{nombre}" WITH (FORCE)'))
+            conn.execute(text(f'CREATE DATABASE "{nombre}"'))
+            print(f"  base {nombre} creada.")
+    finally:
+        engine.dispose()
+
+
+def contar_edificios(parquet: Path) -> int:
+    import duckdb
+    con = duckdb.connect()
+    try:
+        return con.execute("SELECT count(*) FROM read_parquet(?)", [str(parquet)]).fetchone()[0]
+    finally:
+        con.close()
+
+
+class Corrida:
+    """Ejecuta los pasos, los registra en corrida.log y mide cada uno en tiempos.json."""
+
+    def __init__(self, carpeta: Path, entorno: dict):
+        self.carpeta = carpeta
+        self.entorno = entorno
+        self.tiempos = []
+        self.log = open(carpeta / "corrida.log", "a", encoding="utf-8")
+
+    def escribir(self, texto: str) -> None:
+        print(texto, flush=True)
+        self.log.write(texto + "\n")
+        self.log.flush()
+
+    def _registrar(self, paso: str, inicio: float, estado: str) -> None:
+        self.tiempos.append({"paso": paso, "segundos": round(time.time() - inicio, 1), "estado": estado})
+        (self.carpeta / "tiempos.json").write_text(
+            json.dumps(self.tiempos, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+    def funcion(self, paso: str, fn, *args) -> None:
+        self.escribir(f"\n=== {paso}")
+        inicio = time.time()
+        try:
+            fn(*args)
+        except Exception as e:
+            self._registrar(paso, inicio, "fallo")
+            raise FalloPaso(f"{paso}: {e}") from e
+        self._registrar(paso, inicio, "ok")
+
+    def script(self, paso: str, ruta: str) -> None:
+        self.escribir(f"\n=== {paso} ({ruta})")
+        inicio = time.time()
+        proceso = subprocess.Popen(
+            [sys.executable, str(RAIZ / ruta)], cwd=RAIZ, env=self.entorno,
+            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, bufsize=1,
+        )
+        for linea in proceso.stdout:
+            self.escribir(linea.rstrip("\n"))
+        codigo = proceso.wait()
+        if codigo != 0:
+            self._registrar(paso, inicio, "fallo")
+            raise FalloPaso(f"{paso}: {ruta} termino con codigo {codigo}")
+        self._registrar(paso, inicio, "ok")
+
+    def cerrar(self) -> None:
+        self.log.close()
+
+
+def resumen_base() -> dict:
+    """Totales de la base de la corrida (POSTGRES_DB ya apunta a ella)."""
+    from sqlalchemy import text
+
+    from database.connection.database import get_engine
+    engine = get_engine()
+    try:
+        with engine.connect() as conn:
+            fila = conn.execute(text("SELECT * FROM overture.v_control_totales")).mappings().one()
+            extra = conn.execute(text("""
+                SELECT (SELECT count(*) FROM overture.buildings) AS edificios,
+                       (SELECT count(*) FROM overture.buildings WHERE apto_dasimetrico) AS edificios_aptos,
+                       (SELECT count(*) FROM overture.places) AS lugares,
+                       (SELECT count(*) FROM h3.cell) AS celdas,
+                       (SELECT count(*) FROM mart.h3_features) AS celdas_con_datos
+            """)).mappings().one()
+    finally:
+        engine.dispose()
+    return {k: (float(v) if isinstance(v, Decimal) else v) for k, v in {**fila, **extra}.items()}
 
 
 def main(argv=None) -> int:
@@ -45,6 +189,7 @@ def main(argv=None) -> int:
         print(f"Bajando el censo nacional de {config.INDEC_RELEASE_URL} ...")
         fuente.descargar_release()
 
+    inicio = time.time()
     try:
         sel = seleccionar(bbox)
     except AreaInvalida as e:
@@ -52,16 +197,71 @@ def main(argv=None) -> int:
         return 2
 
     print(sel.resumen())
-    carpeta = Path(args.output) / sel.area.slug
-    sel.area.guardar(carpeta / "area.json")
+    carpeta = (Path(args.output) / sel.area.slug).resolve()
+    archivo_area = carpeta / "area.json"
+    sel.area.guardar(archivo_area)
     (carpeta / "seleccion.json").write_text(
         json.dumps(sel.como_dict(), ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    print(f"\nEscrito {carpeta / 'area.json'}")
+    print(f"\nEscrito {archivo_area}")
+    if args.solo_area:
+        return 0
 
-    if not args.solo_area:
-        print("\nEl pipeline completo todavia no esta conectado (bloque 2 de la etapa 4): "
-              "por ahora usar --solo-area.", file=sys.stderr)
-        return 2
+    base = nombre_base(sel.area.slug)
+    entorno = {**os.environ, "AREA_ARCHIVO": str(archivo_area), "POSTGRES_DB": base,
+               "PYTHONUNBUFFERED": "1"}
+    # El resumen final y preparar_base() leen la conexion de este proceso.
+    os.environ["AREA_ARCHIVO"] = str(archivo_area)
+
+    corrida = Corrida(carpeta, entorno)
+    corrida.escribir(f"\n##### Corrida {sel.area.slug} -- {datetime.now(timezone.utc).isoformat(timespec='seconds')}")
+    corrida.escribir(f"##### Base: {base}   bbox: {bbox.como_texto()}")
+    try:
+        corrida.funcion("base", preparar_base, base, args.rehacer)
+        os.environ["POSTGRES_DB"] = base
+        corrida.script("init_db", "database/init_db.py")
+        corrida.script("indec", "etl/indec/run_all.py")
+        corrida.script("overture_descarga", "etl/overture/download_overture.py")
+
+        def tope_edificios():
+            n = contar_edificios(sel.area.buildings_parquet)
+            corrida.escribir(f"  {n:,} edificios de Overture (tope {config.MAX_EDIFICIOS:,})")
+            if n > config.MAX_EDIFICIOS:
+                raise AreaInvalida(
+                    f"el area tiene {n:,} edificios de Overture y el maximo es {config.MAX_EDIFICIOS:,}. "
+                    f"Achicar el bbox.")
+        corrida.funcion("tope_edificios", tope_edificios)
+
+        corrida.script("overture_carga", "etl/overture/load_overture.py")
+        if config.USAR_GBA:
+            corrida.script("gba_descarga", "etl/gba/download_gba.py")
+            corrida.script("gba_carga", "etl/gba/load_gba.py")
+        corrida.script("pipeline", "etl/run_pipeline.py")
+        corrida.script("verify", "scripts/verify.py")
+
+        def resumen():
+            datos = {
+                "slug": sel.area.slug,
+                "base": base,
+                "bbox_pedido": bbox.como_dict(),
+                "overture_release": config.OVERTURE_RELEASE,
+                "usar_gba": config.USAR_GBA,
+                "terminado": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+                "segundos_total": round(time.time() - inicio, 1),
+                **resumen_base(),
+            }
+            (carpeta / "resumen.json").write_text(
+                json.dumps(datos, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        corrida.funcion("resumen", resumen)
+    except FalloPaso as e:
+        corrida.escribir(f"\nERROR en {e}")
+        corrida.escribir(f"Detalle en {carpeta / 'corrida.log'}")
+        corrida.cerrar()
+        return 1
+
+    total = sum(t["segundos"] for t in corrida.tiempos)
+    corrida.escribir(f"\nListo en {total / 60:.1f} min. Resultados en {carpeta}")
+    corrida.escribir(f"Base: {base} (QGIS / pgAdmin, mismo puerto del .env)")
+    corrida.cerrar()
     return 0
 
 

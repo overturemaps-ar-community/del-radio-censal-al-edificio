@@ -11,10 +11,17 @@
 --                          administrativa cargada (geo.geo_entity type_id=3).
 --                          Modo activo, el unico implementado hoy -- cubre el
 --                          alcance actual del proyecto (Mar del Plata).
---   'radios'           -- todas las celdas de los radios censales cargados
---                          (type_id=5). Es el modo de un area pedida por bbox
---                          (process_area.py): ahi se cargan solo los radios
---                          que toca el bbox, no el departamento entero.
+--   'radios'           -- todas las celdas que tocan algun radio censal
+--                          cargado (type_id=5). Es el modo de un area pedida
+--                          por bbox (process_area.py): ahi se cargan solo los
+--                          radios que toca el bbox, no el departamento entero.
+--                          h3_polygon_to_cells toma las celdas con el CENTRO
+--                          adentro; en un area chica, las del borde que
+--                          tienen el centro afuera dejarian edificios sin
+--                          celda. Por eso cada radio se ensancha :margen_m
+--                          (mas que el circunradio de una celda de res 10,
+--                          ~76 m) antes de generar las celdas: entran todas
+--                          las que tocan el area, mas un anillo vacio.
 --   'con_datos'        -- solo celdas con edificios o POIs. Declarado para
 --                          cuando el alcance escale a nivel nacional, pero no
 --                          implementado todavia: no tiene sentido filtrar por
@@ -52,6 +59,7 @@ DO $$
 DECLARE
     v_cobertura  text     := :cobertura;
     v_resolucion smallint := :resolucion;
+    v_margen_m   float8   := :margen_m;
     v_insertadas integer;
 BEGIN
     IF v_cobertura = 'departamento' THEN
@@ -94,7 +102,9 @@ BEGIN
             -- DISTINCT por el mismo motivo que en 'departamento': dos radios
             -- vecinos no generan la misma celda (el centro cae en uno solo),
             -- pero se deja por seguridad ante geometrias superpuestas.
-            SELECT DISTINCT h3_polygon_to_cells(e.geom, v_resolucion) AS h3index
+            SELECT DISTINCT h3_polygon_to_cells(
+                       ST_Buffer(e.geom::geography, v_margen_m)::geometry, v_resolucion
+                   ) AS h3index
             FROM geo.geo_entity e
             WHERE e.type_id = 5
         ) c

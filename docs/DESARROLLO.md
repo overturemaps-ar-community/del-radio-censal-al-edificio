@@ -36,28 +36,45 @@ qgis/                Proyecto QGIS
 ## Procesar un bbox (en construcción, etapa 4)
 
 ```bash
-venv/bin/python process_area.py --bbox="-59.16,-37.35,-59.08,-37.29" --output=results/ --solo-area
+make up
+venv/bin/python process_area.py --bbox="-57.56,-38.01,-57.53,-37.99"
+venv/bin/python process_area.py --bbox="-57.56,-38.01,-57.53,-37.99" --solo-area
 ```
 
 El bbox va con `=` y entre comillas: si no, el signo menos se confunde con una
-opción. Hoy solo calcula el área efectiva y escribe
-`results/<slug>/area.json` y `seleccion.json`, sin tocar la base:
+opción.
 
-1. Valida el bbox: dentro de la Argentina y hasta `config.MAX_AREA_PEDIDA_KM2`.
-2. Elige los radios censales que tocan el bbox ensanchado en
-   `config.MARGEN_RADIOS_M` (200 m, más que una celda H3).
-3. El área efectiva son esos radios completos, hasta
+1. **Área efectiva** (`seleccion_area.py`). Valida el bbox: dentro de la
+   Argentina y hasta `config.MAX_AREA_PEDIDA_KM2`. Elige los radios censales
+   que tocan el bbox ensanchado en `config.MARGEN_RADIOS_M` (200 m, más que una
+   celda H3). El área efectiva son esos radios completos, hasta
    `config.MAX_AREA_EFECTIVA_KM2`. El bbox de descarga los cubre con
-   `config.MARGEN_DESCARGA_M` de margen.
+   `config.MARGEN_DESCARGA_M` de margen. Con `--solo-area` termina acá.
+2. **Base propia**, `radio_bbox_<slug>`, en el mismo Postgres del `.env`. Si
+   ya existe se corta; `--rehacer` la borra y empieza de cero. Nunca toca otra
+   base.
+3. **Los mismos scripts que `build_all.sh`**, con `AREA_ARCHIVO` y
+   `POSTGRES_DB` apuntando a la corrida: INDEC (solo los radios elegidos),
+   Overture (con el tope `config.MAX_EDIFICIOS`), GBA, el pipeline y
+   `verify.py`.
 
-Si falta el censo nacional en `data/indec/`, lo baja del Release
-`indec-censo2022-v1` y verifica cada archivo con el SHA-256 fijado en
+Deja en `results/<slug>/`: `area.json`, `seleccion.json`, `corrida.log`,
+`tiempos.json` (duración de cada paso, aunque falle) y `resumen.json`. Los
+parquet descargados llevan el slug en el nombre y se reutilizan si se pide el
+mismo bbox.
+
+Con un área de bbox, la grilla H3 sale de los radios elegidos (modo `radios`
+de `etl/h3/01_generar_celdas.sql`), ensanchados `config.H3_MARGEN_RADIOS_M`
+para que entren las celdas del borde. `verify.py` exige que departamentos y
+radios coincidan con el área, y que cada radio reparta exactamente su
+población del censo.
+
+Si falta el censo nacional en `data/indec/`, se baja del Release
+`indec-censo2022-v1` y se verifica cada archivo con el SHA-256 fijado en
 `etl/indec/fuente.py`.
 
-Los scripts del pipeline toman el área de la variable `AREA_ARCHIVO` (ruta a
-un `area.json`); sin ella, el área es Mar del Plata. Con un área de bbox, el
-INDEC carga solo los radios elegidos y la grilla H3 sale de ellos (modo
-`radios` de `etl/h3/01_generar_celdas.sql`).
+Para borrar la base de una corrida:
+`docker compose exec db dropdb -U postgres radio_bbox_<slug>`.
 
 ## Orden del pipeline (`etl/run_pipeline.py`)
 

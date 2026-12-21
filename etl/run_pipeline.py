@@ -213,6 +213,7 @@ def construir_pasos(engine, snapshot_id_overture, snapshot_id_censo):
     pasos.append((H3_SQL_DIR / "01_generar_celdas.sql", {
         "cobertura": area.actual().cobertura_h3,
         "resolucion": config.H3_RESOLUCION_BASE,
+        "margen_m": config.H3_MARGEN_RADIOS_M,
     }))
     pasos.append((H3_SQL_DIR / "02_cell_geo_entity.sql", {}))
     pasos.append((H3_SQL_DIR / "03_asignar_h3_index.sql", {

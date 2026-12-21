@@ -185,3 +185,46 @@ def test_process_area_solo_area(censo, tmp_path, monkeypatch, capsys):
     assert pd.read_json(carpeta / "seleccion.json", typ="series")["radios"] == 16
     assert process_area.main(["--bbox=1,2,3", "--output", str(salida)]) == 2
     assert "ERROR" in capsys.readouterr().err
+
+
+def test_nombre_de_base_y_resguardo():
+    assert process_area.nombre_base("bbox_247e06e3cc") == "radio_bbox_247e06e3cc"
+    # Nunca se crea ni borra una base que no sea de una corrida por bbox.
+    with pytest.raises(ValueError, match="solo se manejan"):
+        process_area.preparar_base("overture_mdp", rehacer=True)
+
+
+def test_verify_umbrales_de_un_area_de_bbox(censo):
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("verify", process_area.RAIZ / "scripts" / "verify.py")
+    verify = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(verify)
+
+    assert verify.checks_para(area.MAR_DEL_PLATA) is verify.CHECKS
+    sel = seleccionar(bbox_celdas(4, 3, 6, 5))
+    checks = {nombre: (esperado, op) for nombre, _, esperado, op in verify.checks_para(sel.area)}
+    assert checks["Departamento cargado"] == (2, "=")
+    assert checks["Radios censales"] == (len(sel.area.radios), "=")
+    assert checks["Edificios aptos dasimetrico"] == (0, ">")
+    assert checks["Uso de transporte"] == (-1, ">")
+    # Los invariantes no cambian.
+    assert checks["Radios con poblacion repartida distinta del censo"] == (0, "=")
+    assert len(checks) == len(verify.CHECKS)
+
+
+def test_corrida_registra_tiempos_aunque_falle(tmp_path):
+    import json
+    import os
+    malo = tmp_path / "malo.py"
+    malo.write_text("print('hola'); raise SystemExit(3)\n")
+    bueno = tmp_path / "bueno.py"
+    bueno.write_text("print('todo bien')\n")
+    corrida = process_area.Corrida(tmp_path, dict(os.environ))
+    corrida.script("bueno", str(bueno))
+    with pytest.raises(process_area.FalloPaso, match="codigo 3"):
+        corrida.script("malo", str(malo))
+    corrida.cerrar()
+    tiempos = json.loads((tmp_path / "tiempos.json").read_text())
+    assert [(t["paso"], t["estado"]) for t in tiempos] == [("bueno", "ok"), ("malo", "fallo")]
+    log = (tmp_path / "corrida.log").read_text()
+    assert "todo bien" in log and "hola" in log

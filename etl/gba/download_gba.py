@@ -36,7 +36,7 @@ def main():
     con.execute("INSTALL httpfs; LOAD httpfs;")
     con.execute("SET s3_region='us-west-2';")
 
-    print("Descargando GBA para Mar del Plata (~7-8 min, escanea el bucket global)...")
+    print(f"Descargando GBA para {area.actual().nombre} (~7-8 min, escanea el bucket global)...")
     start = time.time()
 
     con.execute(f"""
@@ -46,8 +46,12 @@ def main():
                 height,
                 geometry
             FROM read_parquet('{GBA_S3_PATH}', filename=true, hive_partitioning=1)
-            WHERE bbox.xmin BETWEEN {bbox['xmin']} AND {bbox['xmax']}
-              AND bbox.ymin BETWEEN {bbox['ymin']} AND {bbox['ymax']}
+            -- Todo edificio que se cruza con el area, no solo los que tienen
+            -- la esquina inferior izquierda adentro (el filtro de la v1.0
+            -- perdia los del borde; el parquet de Mar del Plata se bajo con
+            -- ese filtro y no se vuelve a bajar).
+            WHERE bbox.xmax >= {bbox['xmin']} AND bbox.xmin <= {bbox['xmax']}
+              AND bbox.ymax >= {bbox['ymin']} AND bbox.ymin <= {bbox['ymax']}
         ) TO '{output_path}' (FORMAT PARQUET);
     """)
 

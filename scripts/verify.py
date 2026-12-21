@@ -1,7 +1,13 @@
-"""Verifica que la base este completa y consistente antes de la charla.
+"""Verifica que la base este completa y consistente.
 
 Uso:
     python scripts/verify.py
+
+Con el area de Mar del Plata, los umbrales de CHECKS son los de su escala
+(1 departamento, mas de 500 radios, etc.). Con un area de bbox
+(AREA_ARCHIVO, ver area.py), checks_para() los cambia: departamentos y
+radios tienen que coincidir exacto con el area, y el resto solo tiene que no
+estar vacio. Los controles de invariantes (los "= 0") son los mismos.
 """
 
 import os
@@ -25,6 +31,23 @@ CHECKS = [
      "SELECT count(*) FROM demo.censo2022_radio", 500, ">"),
     ("Poblacion total",
      "SELECT COALESCE(SUM(p_total), 0) FROM demo.censo2022_radio", 100000, ">"),
+    # Cada radio con edificios reparte exactamente su poblacion del censo
+    # (tolerancia de medio habitante por redondeo). Los radios sin edificios
+    # aptos quedan en overture.radios_sin_edificios y el control de totales
+    # del pipeline los informa aparte.
+    ("Radios con poblacion repartida distinta del censo",
+     f"""SELECT count(*) FROM (
+            SELECT c.radio_geo_entity_id, c.p_total,
+                   COALESCE(SUM(d.poblacion_estimada), 0) AS repartida
+            FROM demo.censo2022_radio c
+            LEFT JOIN overture.poblacion_dasimetrica d
+                   ON d.radio_geo_entity_id = c.radio_geo_entity_id
+            WHERE c.year = {config.CENSO_YEAR}
+            GROUP BY c.radio_geo_entity_id, c.p_total
+        ) x
+        WHERE ABS(repartida - p_total) > 0.5
+          AND radio_geo_entity_id NOT IN (
+              SELECT radio_geo_entity_id FROM overture.radios_sin_edificios)""", 0, "="),
     # Indicadores demograficos del Censo 2022 (aditivos, no los usa el
     # pipeline dasimetrico). Umbral bajo a proposito: lo que se verifica es que
     # el ETL corrio y la tabla no quedo vacia, no la cobertura exacta, que
@@ -326,6 +349,38 @@ VISTAS = [
 # golpe la perdida subiera al 5%, esto fallaria).
 UMBRAL_CONSERVACION_MASA_PCT = 99.5
 
+# Checks que un area de bbox puede tener vacios con datos correctos: el INDEC
+# no publica transporte, estratificacion ni entorno para todos los radios, una
+# zona puede no tener lugares de Overture, y los marcos de la demo son de Mar
+# del Plata.
+PUEDEN_FALTAR_EN_BBOX = {
+    "Uso de transporte",
+    "Estratificacion socioeconomica",
+    "Entorno urbano",
+    "Overture places",
+    "feat.h3_pois -- filas (snapshot vigente 'overture')",
+    "Marcos de zonas demo",
+}
+
+
+def checks_para(a) -> list:
+    """CHECKS con los umbrales del area `a` (ver el docstring del modulo)."""
+    if not a.radios:
+        return CHECKS
+    exactos = {
+        "Departamento cargado": len(a.departamentos),
+        "Radios censales": len(a.radios),
+        "Datos censales": len(a.radios),
+    }
+    salida = []
+    for nombre, sql, esperado, op in CHECKS:
+        if nombre in exactos:
+            esperado, op = exactos[nombre], "="
+        elif op == ">":
+            esperado = -1 if nombre in PUEDEN_FALTAR_EN_BBOX else 0
+        salida.append((nombre, sql, esperado, op))
+    return salida
+
 
 # Validacion formal de feat.h3_census (docs/METODOLOGIA.md, seccion 7).
 # Tolerancias:
@@ -471,7 +526,7 @@ def main():
     print("=" * 60)
 
     with engine.connect() as conn:
-        for nombre, sql, esperado, op in CHECKS:
+        for nombre, sql, esperado, op in checks_para(area.actual()):
             try:
                 valor = conn.execute(text(sql)).scalar() or 0
                 ok = valor > esperado if op == ">" else valor == esperado

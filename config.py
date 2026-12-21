@@ -164,6 +164,12 @@ H3_COBERTURA = "departamento"
 # H3_COBERTURA no sea ese modo.
 H3_CORONA_K = 2
 
+# Modo "radios": cuanto se ensancha cada radio antes de generar sus celdas,
+# para que entren las del borde con el centro afuera (ver
+# etl/h3/01_generar_celdas.sql). Tiene que superar el circunradio de una celda
+# de H3_RESOLUCION_BASE (~76 m en res 10).
+H3_MARGEN_RADIOS_M = 150.0
+
 # ---------------------------------------------------------------------------
 # Procesamiento por bbox (process_area.py, seleccion_area.py)
 # ---------------------------------------------------------------------------
