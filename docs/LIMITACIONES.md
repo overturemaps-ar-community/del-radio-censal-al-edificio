@@ -120,6 +120,10 @@ variable del radio con el mismo peso que la población.
   socioeconómica y entorno urbano (823 de 1.084, 75,9 %). Las celdas de esos
   radios reportan su cobertura en `cobertura_transporte`,
   `cobertura_estratificacion` y `cobertura_entorno`.
+  En el país, esos datasets traen 6.244 (transporte) y unos 9.850
+  (estratificación y entorno) códigos de radio que no están en el censo 2022,
+  y quedan sin cargar; afuera de los grandes aglomerados, transporte casi no
+  tiene datos. Ver [`DATOS.md`](DATOS.md).
 - **Conservación por variable.** Cada variable conserva entre el 99,27 % y el
   99,99 % de su total del partido (la que menos, `t_bus_est`), por los mismos
   bordes de la sección 5.

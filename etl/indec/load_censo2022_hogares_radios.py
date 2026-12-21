@@ -1,7 +1,7 @@
 """Carga los indicadores de hogares del Censo 2022 (INDEC) por radio censal.
 
 Destino: demo.censo2022_hogar_indicadores_radio.
-Fuente:  data/raw_indec/IndicadoresHogares_2022/IndicadoresHogares_2022.shp
+Fuente:  IndicadoresHogares_2022 de INDEC (data/indec/IndicadoresHogares_2022.parquet o data/raw_indec/)
 
 No crea entidades geograficas: se vincula por REDCODE a los radios censales que
 creo etl/indec/load_censo2022_radios.py. Solo se persisten las columnas totales
@@ -19,7 +19,7 @@ sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "../.
 from database.models.demo import Censo2022HogarIndicadoresRadio
 from etl.indec.common_radios import cargar_indicadores_por_radio, entero
 
-SHAPEFILE = "IndicadoresHogares_2022/IndicadoresHogares_2022.shp"
+DATASET = "hogares"  # ver etl/indec/fuente.py
 
 
 def mapear_fila(fila):
@@ -58,7 +58,7 @@ def mapear_fila(fila):
 
 def main():
     cargar_indicadores_por_radio(
-        shapefile_relativo=SHAPEFILE,
+        dataset=DATASET,
         modelo=Censo2022HogarIndicadoresRadio,
         mapear_fila=mapear_fila,
         source_system="INDEC Censo 2022 Hogares",

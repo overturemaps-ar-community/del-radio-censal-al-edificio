@@ -7,17 +7,12 @@ comun vive aca, y cada loader queda reducido a esas tres cosas.
 
 Decisiones de diseno, y por que:
 
-1. **Filtro al departamento antes de tocar la base.** Los shapefiles de
-   indicadores de INDEC son NACIONALES (~52.000 radios de todo el pais).
-   Este proyecto solo carga General Pueyrredon (`area.actual().departamento_codigo`),
-   asi que filtrar primero por el prefijo del REDCODE evita recorrer ~51.000
-   filas para tirarlas, y evita imprimir un "radio no encontrado" por cada una.
+1. **Filtro a los departamentos del area antes de tocar la base.** Los datos
+   de INDEC son NACIONALES (~66.000 radios). `fuente.leer()` devuelve solo las
+   filas de `area.actual().departamentos`: con el parquet nacional ni siquiera
+   lee el resto del archivo.
 
-   El REDCODE de INDEC es `PPDDDFFRR`: 2 digitos de provincia + 3 de
-   departamento + 2 de fraccion + 2 de radio. Sus primeros 5 caracteres son
-   exactamente `area.actual().departamento_codigo` ("06357").
-
-2. **Se lee sin geometria** (`ignore_geometry=True`). Estos shapefiles solo
+2. **Se lee sin geometria.** Estos datasets solo
    aportan atributos: la geometria del radio ya la cargo
    `load_censo2022_radios.py` en `geo.geo_entity.geom`, y ninguno de los
    loaders de indicadores la usa. Saltear el parseo de geometria acelera
@@ -32,31 +27,19 @@ Ademas: vinculo REDCODE -> geo_entity, trazabilidad en sys.trace, commits por
 lotes e idempotencia.
 """
 
-import geopandas as gpd
-
 import area
-import config
 from database.connection.database import get_session
 from database.models.geo import GeoEntity, GeoEntityType
 from etl.commons import create_trace_entry, safe_float
+from etl.indec import fuente
+from etl.indec.fuente import normalizar_redcode
 
 # Ano de los cinco datasets de indicadores. Fijo: son todos del Censo 2022.
 ANIO_CENSO = 2022
 
-# Longitud del REDCODE de INDEC (PPDDDFFRR). Se usa para rellenar con ceros a
-# la izquierda los codigos que algun driver haya leido como numero y les haya
-# comido el "0" inicial de la provincia (Buenos Aires es "06").
-REDCODE_LEN = 9
-
 # Commit periodico para acotar el tamano de la transaccion y del WAL, igual que
 # en el resto de los ETL del proyecto.
 COMMIT_BATCH_SIZE = 2000
-
-# Nombres posibles de la columna de REDCODE. EntornoUrbano_2022 trae el campo
-# duplicado por un join previo de INDEC y en algunas filas el bueno es el
-# segundo.
-CAMPOS_REDCODE = ("REDCODE", "REDCODE_1")
-
 
 def entero(valor):
     """Convierte a int redondeando; devuelve None si el valor es invalido o NaN.
@@ -87,77 +70,18 @@ def decimal(valor):
     return safe_float(valor)
 
 
-def normalizar_redcode(valor) -> str:
-    """Normaliza un REDCODE a string de 9 digitos con ceros a la izquierda.
+def leer_indicadores(dataset: str):
+    """Lee un dataset de indicadores acotado a los departamentos del area.
 
-    Se aplica de los dos lados del vinculo (shapefile y `geo.geo_entity.code`)
-    para que el match no dependa de como cada driver haya tipado la columna:
-    contempla que el REDCODE llegue como texto, como entero, o como float (en
-    cuyo caso str() le agregaria un ".0" que hay que sacar antes de comparar).
+    Devuelve un DataFrame sin geometria con una columna extra `_redcode` ya
+    normalizada. Puede quedar vacio: transporte, por ejemplo, no cubre todo el
+    pais, y una zona sin datos no es un error.
     """
-    if valor is None:
-        return ""
-    if isinstance(valor, float):
-        if valor != valor:  # NaN
-            return ""
-        valor = int(valor)
-    texto = str(valor).strip()
-    if not texto or texto.lower() == "nan":
-        return ""
-    if texto.endswith(".0"):
-        texto = texto[:-2]
-    return texto.zfill(REDCODE_LEN)
-
-
-def leer_indicadores_del_departamento(ruta_relativa: str):
-    """Lee un shapefile de indicadores de INDEC y lo acota al departamento configurado.
-
-    Devuelve un DataFrame (sin geometria) con una columna extra `_redcode` ya
-    normalizada. Lanza si el archivo no esta o si el filtro no deja ninguna
-    fila (eso significaria que el shapefile no tiene el formato esperado, y es
-    mejor fallar fuerte que cargar una tabla vacia en silencio).
-    """
-    shapefile = config.indec_path(ruta_relativa)
-    if not shapefile.exists():
-        raise FileNotFoundError(
-            f"No se encuentra {shapefile}\n"
-            f"Correr primero: bash scripts/descargar_datos.sh"
-        )
-
-    print(f"  Leyendo {shapefile.name}...")
-    try:
-        df = gpd.read_file(shapefile, ignore_geometry=True)
-    except TypeError:
-        # Driver viejo que no acepta ignore_geometry: se lee completo y se
-        # descarta la geometria a mano.
-        df = gpd.read_file(shapefile).drop(columns=["geometry"], errors="ignore")
-
-    columnas_redcode = [c for c in CAMPOS_REDCODE if c in df.columns]
-    if not columnas_redcode:
-        raise ValueError(
-            f"{shapefile.name} no tiene ninguna columna de REDCODE "
-            f"{CAMPOS_REDCODE}. Columnas disponibles: {list(df.columns)}"
-        )
-
-    codigos = df[columnas_redcode[0]].map(normalizar_redcode)
-    for columna in columnas_redcode[1:]:
-        alternativos = df[columna].map(normalizar_redcode)
-        codigos = codigos.where(codigos != "", alternativos)
-
-    df = df.assign(_redcode=codigos)
-    total_nacional = len(df)
-
-    df = df[df["_redcode"].str.startswith(area.actual().departamento_codigo)]
-    if df.empty:
-        raise ValueError(
-            f"{shapefile.name}: ninguna fila con REDCODE que empiece en "
-            f"{area.actual().departamento_codigo} ({area.actual().departamento_nombre}) sobre "
-            f"{total_nacional} filas. Revisar area.actual().departamento_codigo o el "
-            f"formato del REDCODE en el shapefile."
-        )
-
-    print(f"    {total_nacional:,} filas en el shapefile -> "
-          f"{len(df):,} de {area.actual().departamento_nombre}.")
+    departamentos = area.actual().departamentos
+    print(f"  Leyendo {fuente.origen(dataset).name}...")
+    df = fuente.leer(dataset, departamentos, geometria=False)
+    df = df.assign(_redcode=fuente.redcodes(df)) if len(df) else df.assign(_redcode=[])
+    print(f"    {len(df):,} filas de {area.actual().nombre}.")
     return df
 
 
@@ -179,7 +103,7 @@ def mapa_radio_id_por_codigo(session) -> dict:
 
 def cargar_indicadores_por_radio(
     *,
-    shapefile_relativo: str,
+    dataset: str,
     modelo,
     mapear_fila,
     source_system: str,
@@ -189,8 +113,7 @@ def cargar_indicadores_por_radio(
     """Carga un shapefile de indicadores del Censo 2022 en su tabla de `demo`.
 
     Args:
-        shapefile_relativo: ruta dentro de data/raw_indec/ (ej.
-            "IndicadoresHogares_2022/IndicadoresHogares_2022.shp").
+        dataset: clave de etl.indec.fuente.DATASETS (ej. "hogares").
         modelo: clase del modelo destino (database.models.demo).
         mapear_fila: callable(fila) -> dict con los campos propios del dataset.
             No incluye radio_geo_entity_id / year / trace_id: los pone esta
@@ -199,7 +122,11 @@ def cargar_indicadores_por_radio(
         created_by: script que origina el dato, para sys.trace.
         etiqueta: nombre legible del dataset, para el resumen final.
     """
-    df = leer_indicadores_del_departamento(shapefile_relativo)
+    df = leer_indicadores(dataset)
+    if df.empty:
+        print(f"  {etiqueta}: el INDEC no publica este dataset para {area.actual().nombre}. "
+              f"Se omite.")
+        return
 
     session = get_session()
     try:
@@ -250,14 +177,14 @@ def cargar_indicadores_por_radio(
 
         if insertados + actualizados == 0:
             raise ValueError(
-                f"{etiqueta}: ninguna de las {len(df)} filas del departamento matcheo "
+                f"{etiqueta}: ninguna de las {len(df)} filas del area matcheo "
                 f"un radio censal de la base. Revisar que load_censo2022_radios.py "
                 f"haya corrido y que los REDCODE tengan el mismo formato."
             )
 
         print(
             f"  {etiqueta}: {insertados} insertados, {actualizados} actualizados, "
-            f"{sin_radio} sin radio en la base (de {len(df)} filas del departamento)."
+            f"{sin_radio} sin radio en la base (de {len(df)} filas del area)."
         )
 
     except Exception as e:

@@ -15,7 +15,7 @@ etl/
   */exploracion/     Scripts de calibracion (no son parte del pipeline)
   run_pipeline.py    Corre todos los SQL en orden
 scripts/             build_all.sh, verify.py, metricas.py, export_web.py, servir_web.py,
-                     descargar_datos.sh, recortar_indec.py
+                     descargar_datos.sh, preparar_indec_nacional.py, recortar_indec.py
 tests/               pytest (los marcados db usan la base)
 web/                 Visor estatico (MapLibre y PMTiles en vendor/)
 qgis/                Proyecto QGIS
@@ -73,6 +73,9 @@ gh release upload v1.0 data/release/visor_datos_v1.0.zip --clobber
 gh workflow run pages.yml --ref main
 ```
 
-**Recortar de nuevo los shapefiles del INDEC.** Bajar los nacionales de
+**Datos nacionales del INDEC.** Bajar los shapefiles nacionales de
 [INDEC](https://www.indec.gob.ar/indec/web/Institucional-Indec-Codgeo) y correr
-`python scripts/recortar_indec.py <carpeta_nacional> data/raw_indec`.
+`make indec-nacional SRC=<carpeta_nacional>`: escribe el GeoParquet en
+`data/indec/`, que el ETL usa en lugar de `data/raw_indec/` (ver
+[`DATOS.md`](DATOS.md)). Para rehacer los shapefiles recortados del Release
+v1.0: `python scripts/recortar_indec.py <carpeta_nacional> data/raw_indec`.

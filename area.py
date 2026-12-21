@@ -120,10 +120,27 @@ class Area:
     # Radios censales resaltados en QGIS para la demo en vivo
     # (overture.v_marcos_zonas_demo). Lista de (etiqueta, codigo de radio).
     marcos_zonas_demo: tuple[tuple[str, str], ...] = field(default=())
+    # Departamentos adicionales cuando el area cruza mas de uno (codigos de 5
+    # digitos). Los va a completar process_area.py (etapa 4) a partir de los
+    # radios que toca el bbox.
+    otros_departamentos: tuple[str, ...] = field(default=())
 
     def __post_init__(self):
         if not self.slug or not all(c.isalnum() or c in "-_" for c in self.slug):
             raise ValueError(f"slug invalido {self.slug!r}: solo letras, numeros, - y _")
+        for codigo in (self.departamento_codigo, *self.otros_departamentos):
+            if len(codigo) != 5 or not codigo.isdigit():
+                raise ValueError(f"codigo de departamento invalido {codigo!r}: deben ser 5 digitos")
+
+    @property
+    def departamentos(self) -> tuple[str, ...]:
+        """Codigos de todos los departamentos del area, sin repetir."""
+        return tuple(sorted({self.departamento_codigo, *self.otros_departamentos}))
+
+    @property
+    def provincias(self) -> tuple[str, ...]:
+        """Codigos de las provincias de esos departamentos (2 primeros digitos)."""
+        return tuple(sorted({d[:2] for d in self.departamentos}))
 
     @property
     def epsg_metrico(self) -> int:

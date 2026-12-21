@@ -5,6 +5,9 @@ import pathlib
 PROJECT_ROOT = pathlib.Path(__file__).parent
 DATA_DIR = PROJECT_ROOT / "data"
 INDEC_DIR = DATA_DIR / "raw_indec"
+# GeoParquet nacional del INDEC (scripts/preparar_indec_nacional.py). Si esta,
+# el ETL lo usa en lugar de los shapefiles de raw_indec/.
+INDEC_PARQUET_DIR = DATA_DIR / "indec"
 OVERTURE_DIR = DATA_DIR / "overture_raw"
 STATIC_DIR = DATA_DIR / "static"
 

@@ -1,4 +1,4 @@
-"""Carga la provincia de Buenos Aires desde el shapefile de INDEC.
+"""Carga las provincias del area desde los datos de INDEC (parquet o shapefile).
 
 Uso:
     python etl/indec/load_provinces.py
@@ -9,30 +9,20 @@ import sys
 
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "../../")))
 
-import geopandas as gpd
-
 import area
-import config
 from database.connection.database import get_session
 from database.models.geo import GeoEntity, GeoEntityType
 from etl.commons import create_trace_entry, normalize_text, to_multipolygon_wkt
+from etl.indec import fuente
 
 
 def main():
-    shapefile = config.indec_path("Provincias_2010/Provincias_2010.shp")
-    if not shapefile.exists():
-        raise FileNotFoundError(
-            f"No se encuentra {shapefile}\n"
-            f"Correr primero: bash scripts/descargar_datos.sh"
-        )
-
-    gdf = gpd.read_file(shapefile)
-    gdf = gdf[gdf["CODIGO"].astype(str) == area.actual().provincia_codigo]
-    if gdf.empty:
-        raise ValueError(
-            f"No se encontro la provincia con CODIGO={area.actual().provincia_codigo} "
-            f"en el shapefile. Revisar area.actual().provincia_codigo."
-        )
+    codigos = area.actual().provincias
+    print(f"  Leyendo {fuente.origen('provincias').name}...")
+    gdf = fuente.leer("provincias", codigos)
+    faltan = set(codigos) - set(gdf["prov"])
+    if faltan:
+        raise ValueError(f"No se encontraron las provincias {sorted(faltan)} en los datos del INDEC.")
 
     session = get_session()
     try:

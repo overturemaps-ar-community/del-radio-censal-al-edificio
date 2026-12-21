@@ -1,4 +1,8 @@
-"""Carga el partido de General Pueyrredon desde el shapefile de INDEC.
+"""Carga los departamentos del area desde los datos de INDEC (parquet o shapefile).
+
+Con el parquet nacional, los departamentos que no existian en 2010 (comunas de
+CABA, Lezama, Tolhuin, etc.) traen la union de sus radios como geometria; ver
+scripts/preparar_indec_nacional.py.
 
 Uso:
     python etl/indec/load_departments.py
@@ -9,30 +13,20 @@ import sys
 
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "../../")))
 
-import geopandas as gpd
-
 import area
-import config
 from database.connection.database import get_session
 from database.models.geo import GeoEntity, GeoEntityType
 from etl.commons import create_trace_entry, normalize_text, to_multipolygon_wkt
+from etl.indec import fuente
 
 
 def main():
-    shapefile = config.indec_path("Departamentos_2010/Departamentos_2010.shp")
-    if not shapefile.exists():
-        raise FileNotFoundError(
-            f"No se encuentra {shapefile}\n"
-            f"Correr primero: bash scripts/descargar_datos.sh"
-        )
-
-    gdf = gpd.read_file(shapefile)
-    gdf = gdf[gdf["CODIGO"].astype(str) == area.actual().departamento_codigo]
-    if gdf.empty:
-        raise ValueError(
-            f"No se encontro el departamento con CODIGO={area.actual().departamento_codigo} "
-            f"en el shapefile. Revisar area.actual().departamento_codigo."
-        )
+    codigos = area.actual().departamentos
+    print(f"  Leyendo {fuente.origen('departamentos').name}...")
+    gdf = fuente.leer("departamentos", codigos)
+    faltan = set(codigos) - set(gdf["dpto"])
+    if faltan:
+        raise ValueError(f"No se encontraron los departamentos {sorted(faltan)} en los datos del INDEC.")
 
     session = get_session()
     try:
@@ -47,9 +41,9 @@ def main():
 
         loaded = skipped = 0
         for _, row in gdf.iterrows():
-            code = str(row["CODIGO"])
+            code = row["dpto"]
             name = row["NOMBRE"]
-            province_code = str(row["IDPROV"])
+            province_code = str(row["IDPROV"]).zfill(2)
 
             province = (
                 session.query(GeoEntity)
@@ -75,7 +69,11 @@ def main():
                 type_id=type_department.id,
                 parent_id=province.id,
                 code=code,
-                source="INDEC_DEPARTAMENTOS_2010",
+                source=(
+                    "INDEC_RADIOS_CENSO_2022"
+                    if row.get("fuente") == "radios_censo2022"
+                    else "INDEC_DEPARTAMENTOS_2010"
+                ),
                 geom=to_multipolygon_wkt(row["geometry"]),
                 trace_id=trace.id,
             )
