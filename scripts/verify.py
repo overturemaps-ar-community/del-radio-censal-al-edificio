@@ -136,18 +136,6 @@ CHECKS = [
      "SELECT count(*) FROM dim.poi_category", 600, ">"),
     ("dim.poi_category -- sin PKs duplicadas",
      "SELECT count(*) - count(DISTINCT category_primary) FROM dim.poi_category", 0, "="),
-    # Cobertura: toda categoria NO NULA presente en overture.places tiene que
-    # tener fila en dim.poi_category. Las categorias con category_primary
-    # NULL se excluyen a proposito (no pueden tener fila -- NULL no es una PK
-    # valida; ver el docstring de PoiCategory en database/models/dim.py,
-    # decision de integridad sobre asignacion total).
-    ("dim.poi_category -- cobertura completa de categorias reales (no nulas)",
-     """SELECT count(*) FROM (
-            SELECT DISTINCT p.category_primary
-            FROM overture.places p
-            LEFT JOIN dim.poi_category c ON c.category_primary = p.category_primary
-            WHERE p.category_primary IS NOT NULL AND c.category_primary IS NULL
-        ) faltantes""", 0, "="),
     # Mismo criterio de snapshot vigente 'overture' que
     # h3.cell_radio_share/feat.h3_pois -- feat.h3_buildings depende
     # exclusivamente de overture.buildings.
@@ -494,6 +482,33 @@ def main():
             except Exception as e:
                 fallos += 1
                 print(f"  [FALLA] {nombre:<34} {type(e).__name__}")
+
+        # Categorias de overture.places sin clasificar en dim.poi_category.
+        # Aviso, no falla: un release nuevo de Overture puede traer
+        # taxonomias nuevas. Esos lugares se cuentan en poi_count_otros y no
+        # excluyen edificios; para clasificarlos, agregarlos a DECISIONES o a
+        # database/seeds/data/poi_category.json.
+        print("\n  Categorias de lugares sin clasificar (dim.poi_category):")
+        try:
+            sin_clasificar = conn.execute(text("""
+                SELECT p.category_primary, count(*) AS n
+                FROM overture.places p
+                LEFT JOIN dim.poi_category c ON c.category_primary = p.category_primary
+                WHERE p.category_primary IS NOT NULL AND c.category_primary IS NULL
+                GROUP BY 1 ORDER BY 2 DESC, 1
+            """)).all()
+            if not sin_clasificar:
+                print("  [OK ] todas las categorias estan clasificadas")
+            else:
+                total = sum(f.n for f in sin_clasificar)
+                print(f"  [AVISO] {len(sin_clasificar)} categorias ({total:,} lugares) sin clasificar; cuentan como 'otros':")
+                for f in sin_clasificar[:30]:
+                    print(f"          {f.category_primary:<45} {f.n:>6,}")
+                if len(sin_clasificar) > 30:
+                    print(f"          ... y {len(sin_clasificar) - 30} mas")
+        except Exception as e:
+            fallos += 1
+            print(f"  [FALLA] {type(e).__name__}: {e}")
 
         print("\n  Vistas para QGIS:")
         for vista in VISTAS:

@@ -21,7 +21,9 @@ ARCHIVO = "poi_category.json"
 
 
 def seed(engine) -> int:
-    return upsert(engine, PoiCategory, leer_json(ARCHIVO))
+    # borrar_sobrantes: el JSON es el catalogo completo de la taxonomia
+    # vigente; las categorias de releases anteriores no deben quedar en la base.
+    return upsert(engine, PoiCategory, leer_json(ARCHIVO), borrar_sobrantes=True)
 
 
 if __name__ == "__main__":

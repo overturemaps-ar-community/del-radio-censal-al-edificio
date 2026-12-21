@@ -47,8 +47,11 @@ def descargar(con, theme, type_, output_path, columnas):
         COPY (
             SELECT {columnas}
             FROM read_parquet('{source}', filename=true, hive_partitioning=1)
-            WHERE bbox.xmin BETWEEN {bbox['xmin']} AND {bbox['xmax']}
-              AND bbox.ymin BETWEEN {bbox['ymin']} AND {bbox['ymax']}
+            -- Toda feature cuyo bbox se cruza con el del area. Hasta la v1.0
+            -- se pedia que la esquina inferior izquierda cayera adentro, lo
+            -- que perdia las que entran al area por el oeste o el sur.
+            WHERE bbox.xmax >= {bbox['xmin']} AND bbox.xmin <= {bbox['xmax']}
+              AND bbox.ymax >= {bbox['ymin']} AND bbox.ymin <= {bbox['ymax']}
         ) TO '{output_path}' (FORMAT PARQUET);
     """)
 
@@ -81,7 +84,10 @@ def main():
         columnas="""
             id,
             names.primary AS name,
-            categories.primary AS category_primary,
+            -- Esquema v2: categories ya no existe. category_primary (el
+            -- nombre que usa todo el pipeline y dim.poi_category) pasa a
+            -- guardar taxonomy.primary.
+            taxonomy.primary AS category_primary,
             basic_category,
             taxonomy.primary AS taxonomy_primary,
             confidence,

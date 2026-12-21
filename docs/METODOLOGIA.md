@@ -12,7 +12,7 @@ no puede saber, en [`LIMITACIONES.md`](LIMITACIONES.md).
 | Fuente | Qué aporta |
 |---|---|
 | INDEC, Censo 2022 | Radios censales del partido (1.084), su población y 5 datasets de indicadores |
-| Overture Maps, release `2026-07-22.0` | Edificios (footprints) y lugares (POIs) |
+| Overture Maps, release `2026-12-16.0` (la v1.0 usó `2026-07-22.0`) | Edificios (footprints) y lugares (POIs) |
 | GlobalBuildingAtlas (GBA) | Altura de cada edificio y edificios que faltan en Overture |
 
 Parámetros del método en `config.py`; zona procesada (bbox, departamento, proyección) en `area.py`.
@@ -37,7 +37,10 @@ Un edificio es **apto** para recibir población si pasa todas estas reglas:
 
 Hoteles y hostels no se excluyen: en Mar del Plata alojan población de
 temporada. La clasificación de cada categoría de lugar está en
-`database/seeds/data/poi_category.json`.
+`database/seeds/data/poi_category.json`, construido sobre la taxonomía de
+Overture (`taxonomy.primary`) por `database/seeds/construir_poi_category.py` a
+partir de la equivalencia medida con los datos de julio de 2026, que traían
+las dos clasificaciones.
 
 ## 4. Reparto de la población
 

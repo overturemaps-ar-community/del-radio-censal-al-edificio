@@ -134,13 +134,16 @@ class Area:
     def crs_metrico(self) -> str:
         return f"EPSG:{self.epsg_metrico}"
 
+    # Los parquet de Overture llevan el release en el nombre: si cambia
+    # config.OVERTURE_RELEASE, la descarga baja archivos nuevos en lugar de
+    # reutilizar en silencio los de otro release.
     @property
     def buildings_parquet(self) -> Path:
-        return config.OVERTURE_DIR / f"overture_buildings_{self.slug}.parquet"
+        return config.OVERTURE_DIR / f"overture_buildings_{self.slug}_{config.OVERTURE_RELEASE}.parquet"
 
     @property
     def places_parquet(self) -> Path:
-        return config.OVERTURE_DIR / f"overture_places_{self.slug}.parquet"
+        return config.OVERTURE_DIR / f"overture_places_{self.slug}_{config.OVERTURE_RELEASE}.parquet"
 
     @property
     def gba_parquet(self) -> Path:

@@ -82,10 +82,11 @@ def test_bbox_invalido(texto):
 
 # --- Area -------------------------------------------------------------------
 
-def test_mar_del_plata_mantiene_los_nombres_de_archivo_de_la_v1():
+def test_nombres_de_archivo_de_mar_del_plata():
     a = area.MAR_DEL_PLATA
-    assert a.buildings_parquet == config.OVERTURE_DIR / "overture_buildings_mardelplata.parquet"
-    assert a.places_parquet == config.OVERTURE_DIR / "overture_places_mardelplata.parquet"
+    r = config.OVERTURE_RELEASE
+    assert a.buildings_parquet == config.OVERTURE_DIR / f"overture_buildings_mardelplata_{r}.parquet"
+    assert a.places_parquet == config.OVERTURE_DIR / f"overture_places_mardelplata_{r}.parquet"
     assert a.gba_parquet == config.GBA_DIR / "gba_buildings_mardelplata.parquet"
     assert a.departamento_codigo == "06357"
     assert a.provincia_codigo == "06"

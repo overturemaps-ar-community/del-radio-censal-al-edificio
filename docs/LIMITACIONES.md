@@ -39,7 +39,7 @@ saber es si el reparto **dentro** del radio es el correcto.
 | Fuente | Momento que describe |
 |---|---|
 | Censo 2022 (INDEC) | Población de mayo de 2022 |
-| Overture Maps, release `2026-07-22.0` | Edificios y lugares a mediados de 2026 |
+| Overture Maps, release `2026-12-16.0` | Edificios y lugares a fines de 2026 |
 | GlobalBuildingAtlas | Alturas y edificios con datos hasta 2019 ([Popular Science](https://www.popsci.com/science/map-every-building-in-world/)) |
 
 La población de 2022 se reparte sobre edificios de 2026: un edificio
@@ -138,9 +138,16 @@ con densidad (habitantes por km², usando `h3.cell.area_m2`), no con conteos.
 
 ## 8. Reproducibilidad y versiones
 
-- El release `2026-07-22.0` de Overture ya no se puede volver a bajar de la
-  fuente: se conserva en el Release v1.0 del repo. Pasar a otro release cambia
-  edificios y lugares, y por lo tanto todas las cifras.
+- Overture conserva cada release en su bucket público unos 60 días. El
+  `2026-07-22.0` de la v1.0 se conserva en el Release v1.0 del repo; el
+  vigente (`2026-12-16.0`) también hay que guardarlo antes de que expire.
+  Pasar a otro release cambia edificios y lugares, y por lo tanto todas las
+  cifras.
+- Desde el release `2026-09-23.0`, los lugares se clasifican con
+  `taxonomy.primary` en lugar de `categories.primary`. Las categorías nuevas
+  que traiga un release y no estén en `dim.poi_category` cuentan como
+  "otros", no excluyen edificios, y `make verify` las lista para
+  clasificarlas.
 - Cambiar un umbral de `config.py` también cambia las cifras: después de
   re-correr el pipeline, `make metricas` regenera `docs/METRICAS.md` y su diff
   muestra el efecto.

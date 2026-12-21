@@ -14,6 +14,7 @@ import json
 from decimal import Decimal
 from pathlib import Path
 
+from sqlalchemy import and_, delete, select
 from sqlalchemy.dialects.postgresql import insert
 
 DATA_DIR = Path(__file__).parent / "data"
@@ -29,9 +30,15 @@ def leer_json(nombre_archivo: str) -> list:
         return json.load(f, parse_float=Decimal)
 
 
-def upsert(engine, modelo, filas: list) -> int:
+def upsert(engine, modelo, filas: list, borrar_sobrantes: bool = False) -> int:
     """INSERT ... ON CONFLICT (PK) DO UPDATE de todas las columnas no-PK.
-    No borra filas que esten en la base y no en el JSON (nunca destructivo)."""
+
+    Por defecto no borra filas que esten en la base y no en el JSON. Con
+    borrar_sobrantes=True la tabla queda IGUAL al JSON: se borran las filas
+    cuya PK no esta en el (lo usa dim.poi_category desde el cambio a la
+    taxonomia de Overture, para que no queden las categorias viejas). Una
+    clasificacion hecha a mano en la base y no exportada con export_dim.py
+    se pierde en ese caso."""
     if not filas:
         raise ValueError(f"Seed vacio para {modelo.__table__.fullname}")
     tabla = modelo.__table__
@@ -43,6 +50,12 @@ def upsert(engine, modelo, filas: list) -> int:
     )
     with engine.begin() as conn:
         conn.execute(stmt)
+        if borrar_sobrantes:
+            claves = {tuple(f[k] for k in pk) for f in filas}
+            existentes = conn.execute(select(*[tabla.c[k] for k in pk])).all()
+            sobrantes = [tuple(e) for e in existentes if tuple(e) not in claves]
+            for clave in sobrantes:
+                conn.execute(delete(tabla).where(and_(*[tabla.c[k] == v for k, v in zip(pk, clave)])))
     return len(filas)
 
 

@@ -22,7 +22,12 @@ CRS_GEOGRAFICO = "EPSG:4326"
 
 
 # Overture Maps
-OVERTURE_RELEASE = "2026-07-22.0"
+# Release vigente (esquema v2.1.0). Overture borra cada release de su bucket
+# publico a los ~60 dias (este, hacia mediados de febrero de 2027): guardar
+# una copia de los parquet descargados. La v1.0 del proyecto uso 2026-07-22.0,
+# que todavia traia categories.primary; desde 2026-09-23.0 la clasificacion
+# de los lugares es taxonomy.primary (ver database/seeds/construir_poi_category.py).
+OVERTURE_RELEASE = "2026-12-16.0"
 OVERTURE_S3_BASE = f"s3://overturemaps-us-west-2/release/{OVERTURE_RELEASE}"
 
 # Los parquet descargados se nombran por area: ver Area.buildings_parquet /
