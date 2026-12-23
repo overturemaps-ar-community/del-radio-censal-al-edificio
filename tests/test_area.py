@@ -2,6 +2,7 @@
 
 import math
 import re
+from dataclasses import replace
 
 import pytest
 
@@ -119,7 +120,14 @@ def test_establecer_cambia_el_area_activa():
 BIND = re.compile(r"(?<![:\w]):([A-Za-z_]\w*)")
 
 
-def test_cada_paso_sql_recibe_todos_sus_parametros(monkeypatch):
+AREA_BBOX = replace(
+    area.MAR_DEL_PLATA, slug="bbox_prueba", marcos_zonas_demo=(),
+    bbox_pedido=BBox(-57.56, -38.01, -57.53, -37.99), radios=("063570101", "063570102"),
+)
+
+
+@pytest.mark.parametrize("el_area", [area.MAR_DEL_PLATA, AREA_BBOX], ids=["mardelplata", "bbox"])
+def test_cada_paso_sql_recibe_todos_sus_parametros(monkeypatch, el_area):
     """Si un SQL usa :nombre y nadie lo pasa, el paso falla recien al correr el
     pipeline (despues de varios minutos). Esto lo detecta sin base de datos.
 
@@ -128,6 +136,7 @@ def test_cada_paso_sql_recibe_todos_sus_parametros(monkeypatch):
     """
     from etl import run_pipeline
 
+    monkeypatch.setattr(area, "_actual", el_area)
     monkeypatch.setattr(
         run_pipeline, "construir_paso_features_censo",
         lambda *a, **k: ("features_censo (simulado)", "SELECT 1", {}),
@@ -146,6 +155,8 @@ def test_cada_paso_sql_recibe_todos_sus_parametros(monkeypatch):
         if usados - disponibles:
             faltantes[ruta.name] = sorted(usados - disponibles)
     assert not faltantes, f"pasos con parametros sin valor: {faltantes}"
+    nombres = [p[0].name for p in pasos if len(p) == 2]
+    assert ("00_recortar_a_radios.sql" in nombres) == bool(el_area.radios)
 
 
 def test_ningun_sql_del_pipeline_tiene_la_proyeccion_fija():

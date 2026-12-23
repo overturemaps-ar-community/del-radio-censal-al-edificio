@@ -58,10 +58,24 @@ opción.
    Overture (con el tope `config.MAX_EDIFICIOS`), GBA, el pipeline y
    `verify.py`.
 
+   Antes del primer paso SQL, `etl/overture/00_recortar_a_radios.sql`
+   descarta los edificios y lugares descargados que no tocan los radios
+   elegidos más `config.POI_MATCH_TOLERANCE_M` (8 m): el rectángulo de
+   descarga es más grande que los radios.
+4. **Visor** (`scripts/export_web.py --salida results/<slug>/web`): celdas,
+   edificios y lugares que tocan el bbox pedido, y los radios completos que lo
+   tocan. Una capa vacía no genera PMTiles. Hace falta tippecanoe; sin él,
+   `--sin-web`.
+
 Deja en `results/<slug>/`: `area.json`, `seleccion.json`, `corrida.log`,
-`tiempos.json` (duración de cada paso, aunque falle) y `resumen.json`. Los
-parquet descargados llevan el slug en el nombre y se reutilizan si se pide el
-mismo bbox.
+`tiempos.json` (duración de cada paso, aunque falle), `resumen.json`, `web/`
+y, al final de todo, `manifest.json` con cada archivo, su tamaño y su
+SHA-256: si existe, el resultado está completo. Los parquet descargados llevan
+el slug en el nombre y se reutilizan si se pide el mismo bbox.
+
+Para verlo: `make web-serve` y abrir
+`http://localhost:8000/?datos=/results/<slug>/web/`. Con `?datos=` el visor
+lee de esa carpeta y abre en el bbox.
 
 Con un área de bbox, la grilla H3 sale de los radios elegidos (modo `radios`
 de `etl/h3/01_generar_celdas.sql`), ensanchados `config.H3_MARGEN_RADIOS_M`

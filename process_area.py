@@ -17,18 +17,27 @@ Pasos:
     carga de Overture (con el tope de edificios en el medio) y de GBA, el
     pipeline y verify.py.
 
+    Despues exporta el visor a <output>/<slug>/web/ (scripts/export_web.py,
+    recortado al bbox pedido), salvo con --sin-web.
+
 Deja en <output>/<slug>/: area.json, seleccion.json, corrida.log,
-tiempos.json (duracion de cada paso, se escribe aunque falle) y
-resumen.json (totales de la base al terminar). La exportacion al visor llega
-en el bloque 3 de la etapa 4.
+tiempos.json (duracion de cada paso, se escribe aunque falle),
+resumen.json (totales de la base al terminar), web/ y, al final de todo,
+manifest.json: la lista de archivos con su tamano y SHA-256. Si existe
+manifest.json, el resultado esta completo.
+
+Para verlo en el visor local: make web-serve y abrir
+http://localhost:8000/?datos=/results/<slug>/web/
 
 Los archivos descargados (data/overture_raw, data/gba_raw) llevan el slug en
 el nombre y se reutilizan si se vuelve a pedir el mismo bbox.
 """
 
 import argparse
+import hashlib
 import json
 import os
+import shutil
 import subprocess
 import sys
 import time
@@ -59,6 +68,8 @@ def argumentos(argv=None):
                    help="solo calcula el area efectiva y escribe area.json, sin correr el pipeline")
     p.add_argument("--rehacer", action="store_true",
                    help="si la base de esta corrida ya existe, borrarla y empezar de cero")
+    p.add_argument("--sin-web", action="store_true",
+                   help="no exportar el visor (no hace falta tippecanoe)")
     return p.parse_args(argv)
 
 
@@ -137,11 +148,11 @@ class Corrida:
             raise FalloPaso(f"{paso}: {e}") from e
         self._registrar(paso, inicio, "ok")
 
-    def script(self, paso: str, ruta: str) -> None:
+    def script(self, paso: str, ruta: str, *args: str) -> None:
         self.escribir(f"\n=== {paso} ({ruta})")
         inicio = time.time()
         proceso = subprocess.Popen(
-            [sys.executable, str(RAIZ / ruta)], cwd=RAIZ, env=self.entorno,
+            [sys.executable, str(RAIZ / ruta), *args], cwd=RAIZ, env=self.entorno,
             stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, bufsize=1,
         )
         for linea in proceso.stdout:
@@ -154,6 +165,33 @@ class Corrida:
 
     def cerrar(self) -> None:
         self.log.close()
+
+
+def sha256(ruta: Path) -> str:
+    h = hashlib.sha256()
+    with open(ruta, "rb") as f:
+        for bloque in iter(lambda: f.read(1 << 20), b""):
+            h.update(bloque)
+    return h.hexdigest()
+
+
+def escribir_manifest(carpeta: Path, datos: dict) -> Path:
+    """manifest.json con todos los archivos del resultado. Se escribe ultimo:
+    si existe, la corrida termino y los archivos estan completos."""
+    archivos = []
+    for ruta in sorted(carpeta.rglob("*")):
+        if ruta.is_file() and ruta.name != "manifest.json":
+            archivos.append({
+                "ruta": ruta.relative_to(carpeta).as_posix(),
+                "bytes": ruta.stat().st_size,
+                "sha256": sha256(ruta),
+            })
+    destino = carpeta / "manifest.json"
+    parcial = carpeta / "manifest.json.part"
+    parcial.write_text(json.dumps({**datos, "archivos": archivos}, ensure_ascii=False, indent=2) + "\n",
+                       encoding="utf-8")
+    parcial.replace(destino)
+    return destino
 
 
 def resumen_base() -> dict:
@@ -174,7 +212,12 @@ def resumen_base() -> dict:
             """)).mappings().one()
     finally:
         engine.dispose()
-    return {k: (float(v) if isinstance(v, Decimal) else v) for k, v in {**fila, **extra}.items()}
+    def limpio(v):
+        # Sumas de float8 (94173.00000000004) y Decimal de Postgres -> 2 decimales.
+        if isinstance(v, Decimal):
+            v = float(v)
+        return round(v, 2) if isinstance(v, float) else v
+    return {k: limpio(v) for k, v in {**fila, **extra}.items()}
 
 
 def main(argv=None) -> int:
@@ -187,7 +230,12 @@ def main(argv=None) -> int:
 
     if not fuente.censo_nacional_disponible():
         print(f"Bajando el censo nacional de {config.INDEC_RELEASE_URL} ...")
-        fuente.descargar_release()
+        try:
+            fuente.descargar_release()
+        except Exception as e:
+            print(f"ERROR: no se pudo bajar el censo nacional: {e}\n"
+                  f"Revisar la conexion, o generarlo con make indec-nacional SRC=...", file=sys.stderr)
+            return 2
 
     inicio = time.time()
     try:
@@ -205,6 +253,12 @@ def main(argv=None) -> int:
     print(f"\nEscrito {archivo_area}")
     if args.solo_area:
         return 0
+    if not args.sin_web and shutil.which("tippecanoe") is None:
+        print("ERROR: falta tippecanoe para exportar el visor (macOS: brew install tippecanoe). "
+              "Para correr sin visor: --sin-web.", file=sys.stderr)
+        return 2
+    # Un manifest viejo diria que el resultado esta completo mientras se rehace.
+    (carpeta / "manifest.json").unlink(missing_ok=True)
 
     base = nombre_base(sel.area.slug)
     entorno = {**os.environ, "AREA_ARCHIVO": str(archivo_area), "POSTGRES_DB": base,
@@ -252,6 +306,8 @@ def main(argv=None) -> int:
             (carpeta / "resumen.json").write_text(
                 json.dumps(datos, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
         corrida.funcion("resumen", resumen)
+        if not args.sin_web:
+            corrida.script("web", "scripts/export_web.py", "--salida", str(carpeta / "web"), "--sin-zip")
     except FalloPaso as e:
         corrida.escribir(f"\nERROR en {e}")
         corrida.escribir(f"Detalle en {carpeta / 'corrida.log'}")
@@ -261,7 +317,18 @@ def main(argv=None) -> int:
     total = sum(t["segundos"] for t in corrida.tiempos)
     corrida.escribir(f"\nListo en {total / 60:.1f} min. Resultados en {carpeta}")
     corrida.escribir(f"Base: {base} (QGIS / pgAdmin, mismo puerto del .env)")
+    if not args.sin_web:
+        corrida.escribir(f"Visor: make web-serve y abrir http://localhost:8000/?datos=/results/{sel.area.slug}/web/")
     corrida.cerrar()
+    escribir_manifest(carpeta, {
+        "version": 1,
+        "slug": sel.area.slug,
+        "bbox_pedido": bbox.como_dict(),
+        "overture_release": config.OVERTURE_RELEASE,
+        "usar_gba": config.USAR_GBA,
+        "web": not args.sin_web,
+        "generado": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+    })
     return 0
 
 

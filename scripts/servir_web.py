@@ -5,6 +5,10 @@ PMTiles lee cada tesela pidiendo un rango de bytes del archivo; el servidor de
 entero, asi que el visor no funcionaria con el. Este servidor responde 206
 Partial Content. Solo para ver el visor en la maquina propia.
 
+Ademas, /results/ sirve la carpeta results/ del repo, para ver un resultado
+de process_area.py:
+    http://localhost:8000/?datos=/results/<slug>/web/
+
 Uso:
     python scripts/servir_web.py [puerto]
 """
@@ -16,11 +20,26 @@ from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-WEB = Path(__file__).resolve().parent.parent / "web"
+RAIZ = Path(__file__).resolve().parent.parent
+WEB = RAIZ / "web"
+RESULTADOS = RAIZ / "results"
+PREFIJO_RESULTADOS = "/results/"
 RANGO = re.compile(r"bytes=(\d*)-(\d*)$")
 
 
 class ManejadorConRango(SimpleHTTPRequestHandler):
+    def translate_path(self, path):
+        # /results/... sale de RAIZ/results; el resto, de web/. La ruta
+        # resuelta no puede salirse de results/ (con ../ o enlaces).
+        if path.startswith(PREFIJO_RESULTADOS):
+            en_web = Path(super().translate_path("/" + path[len(PREFIJO_RESULTADOS):]))
+            relativa = en_web.relative_to(Path(self.directory))
+            destino = (RESULTADOS / relativa).resolve()
+            if RESULTADOS.resolve() not in (destino, *destino.parents):
+                return str(Path(self.directory) / "__fuera_de_results__")
+            return str(destino)
+        return super().translate_path(path)
+
     def send_head(self):
         rango = self.headers.get("Range")
         ruta = Path(self.translate_path(self.path))

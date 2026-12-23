@@ -103,6 +103,15 @@ indique uso no residencial. Las reglas y su auditoría están en
   celda y su población no entra en ninguna. La grilla por edificios
   conserva 660.324,94 de 660.569 habitantes (99,96 %); la grilla censal,
   659.076,03 (99,77 %).
+- **Áreas pedidas por bbox.** Con `process_area.py`, la grilla cubre todas
+  las celdas que tocan los radios elegidos (no solo las de centro adentro), así
+  que la grilla por edificios conserva el 100 %. La grilla censal puede dar
+  algo más del 100 %: reparte con el área real de la celda H3 sobre el área
+  del radio medida en UTM, y UTM achica las áreas más cuanto más lejos está la
+  zona del meridiano central de su huso (100,01 % en el centro de Mar del
+  Plata, a 0,5°; 100,13 % en Córdoba Capital, a 1,2°). Un radio con población y sin
+  edificios aptos (zona rural sin mapear) no se reparte por edificios: queda
+  en `overture.radios_sin_edificios` y `verify.py` lo informa como aviso.
 
 ## 6. Variables del censo por celda
 

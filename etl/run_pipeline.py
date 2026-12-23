@@ -169,6 +169,13 @@ def construir_pasos(engine, snapshot_id_overture, snapshot_id_censo):
 
     poi_prefiltro_grados = area.actual().poi_prefiltro_grados(config.POI_MATCH_TOLERANCE_M)
 
+    # Area de bbox: primero se descarta lo descargado que no toca los radios
+    # elegidos (ver el comentario de cabecera del SQL).
+    if area.actual().radios:
+        pasos.append((OVERTURE_SQL_DIR / "00_recortar_a_radios.sql", {
+            "margen_m": config.POI_MATCH_TOLERANCE_M,
+        }))
+
     if config.USAR_GBA:
         pasos.append((GBA_SQL_DIR / "01_conflation_faltantes.sql", {
             "cobertura_threshold": config.GBA_COBERTURA_THRESHOLD,

@@ -228,3 +228,31 @@ def test_corrida_registra_tiempos_aunque_falle(tmp_path):
     assert [(t["paso"], t["estado"]) for t in tiempos] == [("bueno", "ok"), ("malo", "fallo")]
     log = (tmp_path / "corrida.log").read_text()
     assert "todo bien" in log and "hola" in log
+
+
+def test_conservacion_con_poblacion_sin_edificios_y_decimal():
+    import importlib.util
+    from decimal import Decimal
+    spec = importlib.util.spec_from_file_location("verify", process_area.RAIZ / "scripts" / "verify.py")
+    verify = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(verify)
+
+    # Mar del Plata: mismo texto que la v1.0.
+    estado, linea, ok = verify.linea_conservacion("edificios", 660333.14, 660569, 0)
+    assert ok and linea == "edificios           660,333 hab (99.96% de 660,569 censados)"
+    # Zona rural: 300 hab en radios sin edificios, con los tipos que devuelve Postgres.
+    estado, linea, ok = verify.linea_conservacion("edificios", Decimal("700.0"), 1000, Decimal("300"))
+    assert ok and "100.00% de 700 censados en radios con edificios" in linea
+    # El metodo por area se sigue midiendo contra el censo entero.
+    estado, linea, ok = verify.linea_conservacion("areal_censal", 999.0, Decimal("1000"), Decimal("300"))
+    assert ok and "99.90% de 1,000 censados" in linea
+    assert not verify.linea_conservacion("edificios", 600.0, 1000, 300)[2]
+
+
+def test_sin_red_para_el_censo_da_mensaje(tmp_path, monkeypatch, capsys):
+    def falla(*a, **k):
+        raise OSError("sin conexion")
+    monkeypatch.setattr(fuente, "censo_nacional_disponible", lambda: False)
+    monkeypatch.setattr(fuente, "descargar_release", falla)
+    assert process_area.main(["--bbox=-57.56,-38.01,-57.53,-37.99", "--output", str(tmp_path)]) == 2
+    assert "no se pudo bajar el censo nacional" in capsys.readouterr().err

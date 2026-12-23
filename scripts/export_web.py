@@ -9,13 +9,21 @@ Pasos:
      valores de cada variable por celda (web/data/celdas_indice.json +
      web/data/valores/<variable>.json), que el visor baja a demanda.
 
+Con un area de bbox (AREA_ARCHIVO, ver area.py), las capas se recortan al
+bbox pedido: celdas, edificios y lugares que lo tocan, y los radios completos
+que lo tocan. resumen.json lleva entonces los totales de lo exportado, el bbox
+(el visor abre ahi) y la lista de capas: una capa vacia (un area sin lugares)
+no genera PMTiles, porque tippecanoe falla sin geometrias.
+
 Requisitos: la base levantada y cargada (make build) y tippecanoe 2.17 o
 posterior en el PATH (macOS: brew install tippecanoe).
 
 Uso:
-    python scripts/export_web.py
+    python scripts/export_web.py                       # web/data/ y el zip del Release
+    python scripts/export_web.py --salida results/x/web --sin-zip
 """
 
+import argparse
 import json
 import os
 import shutil
@@ -30,6 +38,7 @@ import geopandas as gpd
 import pandas as pd
 from sqlalchemy import text
 
+import area
 from database.connection.database import get_engine
 from etl.h3.features_censo import COLUMNA_OVERRIDE
 
@@ -125,8 +134,24 @@ def _variables_censo(conn) -> list:
     return salida
 
 
-def exportar_capas(conn) -> dict:
-    TMP.mkdir(parents=True, exist_ok=True)
+def envolvente_recorte(a) -> str | None:
+    """SQL del rectangulo del bbox pedido, o None si el area no es de bbox."""
+    if a.bbox_pedido is None:
+        return None
+    b = a.bbox_pedido
+    return f"ST_MakeEnvelope({b.xmin!r}, {b.ymin!r}, {b.xmax!r}, {b.ymax!r}, 4326)"
+
+
+def _cruza(columna: str, env: str | None, prefijo: str = "AND") -> str:
+    """Condicion de recorte al bbox, o "" sin recorte (Mar del Plata: mismas consultas de siempre)."""
+    return f" {prefijo} ST_Intersects({columna}, {env})" if env else ""
+
+
+def exportar_capas(conn, salida: Path, tmp: Path, env: str | None = None) -> tuple[dict, dict]:
+    """Escribe las capas en `tmp` (FlatGeobuf) y los valores por celda en `salida`.
+
+    Devuelve (catalogo de variables, capas exportadas como GeoDataFrame)."""
+    tmp.mkdir(parents=True, exist_ok=True)
     variables = _variables_censo(conn)
     cols_est = ", ".join(f"round(f.{v['col']}::numeric, 1)::float8 AS {v['col']}" for v in variables)
     cols_pct = ", ".join(f"round(d.{c}::numeric, 1)::float8 AS {c}" for c, _ in PORCENTAJES)
@@ -146,22 +171,27 @@ def exportar_capas(conn) -> dict:
                c.geom
         FROM mart.h3_features f
         JOIN h3.cell c ON c.h3_index = f.h3_index
-    """)
+    """ + _cruza("c.geom", env, "WHERE"))
     capas["celdas"] = celdas
 
     # Variables del censo por celda: NO van en las teselas (serian ~80 MB).
     # Se escriben como un indice de celdas + un archivo por variable, que el
     # visor baja solo cuando se elige esa variable.
     print("  valores de las variables del censo por celda...")
+    # Mismas celdas que la capa: el indice tiene que coincidir con las teselas.
+    recorte_valores = (
+        "JOIN h3.cell c ON c.h3_index = f.h3_index" + _cruza("c.geom", env, "WHERE") if env else ""
+    )
     valores = pd.read_sql(text(f"""
         SELECT f.h3_index::h3index::text AS h3, {cols_est}, {cols_pct}
         FROM mart.h3_features f
         LEFT JOIN feat.v_h3_census_derivado d ON d.h3_index = f.h3_index
+        {recorte_valores}
         ORDER BY f.h3_index
     """), conn)
-    dir_valores = SALIDA / "valores"
+    dir_valores = salida / "valores"
     dir_valores.mkdir(parents=True, exist_ok=True)
-    (SALIDA / "celdas_indice.json").write_text(json.dumps(valores["h3"].tolist()))
+    (salida / "celdas_indice.json").write_text(json.dumps(valores["h3"].tolist()))
     for col in valores.columns.drop("h3"):
         serie = valores[col].astype(object).where(valores[col].notna(), None)
         (dir_valores / f"{col}.json").write_text(json.dumps(serie.tolist(), separators=(",", ":")))
@@ -175,7 +205,7 @@ def exportar_capas(conn) -> dict:
         FROM feat.h3_population p
         JOIN h3.cell c ON c.h3_index = p.h3_index
         WHERE p.metodo = 'areal_censal'
-    """)
+    """ + _cruza("c.geom", env))
 
     print("  radios (radios censales, densidad uniforme)...")
     capas["radios"] = _leer(conn, """
@@ -184,9 +214,9 @@ def exportar_capas(conn) -> dict:
                round(densidad_hab_km2::numeric, 0)::float8 AS dens,
                geom
         FROM overture.v_coropleta_radios
-    """)
+    """ + _cruza("geom", env, "WHERE"))
 
-    print("  edificios (dentro del partido)...")
+    print("  edificios...")
     capas["edificios"] = _leer(conn, """
         SELECT round(COALESCE(poblacion_estimada, 0)::numeric, 1)::float8 AS pob,
                COALESCE(pisos_estimados, 1)::float8 AS pisos,
@@ -196,19 +226,25 @@ def exportar_capas(conn) -> dict:
                geom
         FROM overture.buildings
         WHERE h3_index IS NOT NULL
-    """)
+    """ + _cruza("geom", env))
 
-    print("  pois (lugares de Overture dentro del partido)...")
+    print("  pois (lugares de Overture)...")
     capas["pois"] = _leer(conn, """
         SELECT p.name AS nombre, p.category_primary AS categoria,
                COALESCE(c.grupo, 'otros') AS grupo, p.geom
         FROM overture.places p
         LEFT JOIN dim.poi_category c ON c.category_primary = p.category_primary
         WHERE p.h3_index IS NOT NULL
-    """)
+    """ + _cruza("p.geom", env))
 
     for nombre, gdf in capas.items():
-        destino = TMP / f"{nombre}.fgb"
+        destino = tmp / f"{nombre}.fgb"
+        destino.unlink(missing_ok=True)
+        if gdf.empty:
+            # tippecanoe falla sin geometrias: la capa no se genera y el visor
+            # la saltea (resumen.json "capas").
+            print(f"    {nombre}: sin features, no se genera esta capa")
+            continue
         gdf.to_file(destino, driver="FlatGeobuf")
         print(f"    {nombre}: {len(gdf):,} features")
 
@@ -228,7 +264,7 @@ def exportar_capas(conn) -> dict:
                                         "breaks": _cortes(valores.loc[mascara, col])})
     for v in variables:
         catalogo["conteos"].append({**v, "breaks": _cortes(valores[v["col"]])})
-    return catalogo
+    return catalogo, capas
 
 
 def resumen(conn) -> dict:
@@ -243,45 +279,98 @@ def resumen(conn) -> dict:
     return {k: (v if k == "overture" else int(v)) for k, v in fila.items()}
 
 
-def tippecanoe(nombre: str, args: list):
-    destino = SALIDA / f"{nombre}.pmtiles"
-    cmd = ["tippecanoe", "-q", "--force", "-o", str(destino), "-l", nombre, *args, str(TMP / f"{nombre}.fgb")]
+def resumen_recorte(conn, capas: dict, a) -> dict:
+    """Totales de lo exportado para un area de bbox (lo que se ve en el visor,
+    no el area efectiva entera, que incluye los radios completos del borde)."""
+    overture = conn.execute(text(
+        "SELECT source_version FROM meta.snapshot WHERE dataset = 'overture' AND es_actual"
+    )).scalar()
+    # "Tandil (Buenos Aires)", o varios separados por coma: el titulo del visor.
+    lugar = conn.execute(text("""
+        SELECT string_agg(d.name || ' (' || p.name || ')', ', ' ORDER BY d.name)
+        FROM geo.geo_entity d
+        JOIN geo.geo_entity p ON p.id = d.parent_id
+        WHERE d.type_id = 3
+    """)).scalar()
+    b = a.bbox_pedido
+    edificios = capas["edificios"]
+    return {
+        "poblacion": int(round(capas["celdas"]["pob"].sum())),
+        "radios": len(capas["radios"]),
+        "edificios": len(edificios),
+        "edificios_con_pob": int((edificios["pob"] > 0).sum()) if len(edificios) else 0,
+        "celdas_con_pob": int((capas["celdas"]["pob"] > 0).sum()),
+        "overture": overture,
+        "area": a.nombre,
+        "lugar": lugar,
+        "bbox": [b.xmin, b.ymin, b.xmax, b.ymax],
+        "capas": [nombre for nombre, gdf in capas.items() if not gdf.empty],
+    }
+
+
+def tippecanoe(nombre: str, args: list, salida: Path, tmp: Path):
+    origen = tmp / f"{nombre}.fgb"
+    destino = salida / f"{nombre}.pmtiles"
+    if not origen.exists():
+        # Capa vacia: no queda un PMTiles viejo de otra corrida.
+        destino.unlink(missing_ok=True)
+        return
+    cmd = ["tippecanoe", "-q", "--force", "-o", str(destino), "-l", nombre, *args, str(origen)]
     subprocess.run(cmd, check=True)
     print(f"    {destino.name}: {destino.stat().st_size / 1e6:.1f} MB")
 
 
-def main():
+def main(argv=None):
+    p = argparse.ArgumentParser(description="Exporta las capas del visor a PMTiles.")
+    p.add_argument("--salida", type=Path, default=SALIDA, help="carpeta de salida (por defecto web/data/)")
+    p.add_argument("--sin-zip", action="store_true", help="no armar el zip del Release")
+    args = p.parse_args(argv)
+    salida = args.salida.resolve()
+    por_defecto = salida == SALIDA.resolve()
+    tmp = TMP if por_defecto else salida.parent / "web_tmp"
+
     if shutil.which("tippecanoe") is None:
         sys.exit("Falta tippecanoe (2.17 o posterior). En macOS: brew install tippecanoe")
-    SALIDA.mkdir(parents=True, exist_ok=True)
+    salida.mkdir(parents=True, exist_ok=True)
+    a = area.actual()
+    env = envolvente_recorte(a)
 
-    print("Exportando capas desde la base...")
+    print(f"Exportando capas desde la base ({a.nombre})...")
+    if env:
+        print(f"  recorte al bbox pedido: {a.bbox_pedido.como_texto()}")
     with get_engine().connect() as conn:
-        catalogo = exportar_capas(conn)
-        datos_resumen = resumen(conn)
+        catalogo, capas = exportar_capas(conn, salida, tmp, env)
+        datos_resumen = resumen_recorte(conn, capas, a) if env else resumen(conn)
 
     print("Generando PMTiles con tippecanoe...")
     sin_limites = ["--no-feature-limit", "--no-tile-size-limit"]
-    tippecanoe("radios", ["-Z8", "-z14", *sin_limites])
-    tippecanoe("celdas", ["-Z9", "-z14", *sin_limites])
-    tippecanoe("celdas_censal", ["-Z9", "-z14", *sin_limites])
-    tippecanoe("edificios", ["-Z13", "-z16", "--drop-densest-as-needed", "--extend-zooms-if-still-dropping"])
-    tippecanoe("pois", ["-Z12", "-z16", "-r1", *sin_limites])
+    tippecanoe("radios", ["-Z8", "-z14", *sin_limites], salida, tmp)
+    tippecanoe("celdas", ["-Z9", "-z14", *sin_limites], salida, tmp)
+    tippecanoe("celdas_censal", ["-Z9", "-z14", *sin_limites], salida, tmp)
+    tippecanoe("edificios", ["-Z13", "-z16", "--drop-densest-as-needed", "--extend-zooms-if-still-dropping"],
+               salida, tmp)
+    tippecanoe("pois", ["-Z12", "-z16", "-r1", *sin_limites], salida, tmp)
 
-    (SALIDA / "variables.json").write_text(json.dumps(catalogo, ensure_ascii=False, indent=1))
-    (SALIDA / "resumen.json").write_text(json.dumps(datos_resumen, ensure_ascii=False, indent=1))
+    (salida / "variables.json").write_text(json.dumps(catalogo, ensure_ascii=False, indent=1))
+    (salida / "resumen.json").write_text(json.dumps(datos_resumen, ensure_ascii=False, indent=1))
     print("  variables.json y resumen.json escritos.")
+    if not por_defecto:
+        shutil.rmtree(tmp, ignore_errors=True)
 
-    # Todo web/data/ en un zip para adjuntar al Release: el workflow de GitHub
-    # Pages (.github/workflows/pages.yml) lo baja y lo descomprime en web/data/.
-    destino_zip = RAIZ / "data" / "release" / "visor_datos_v1.0.zip"
-    destino_zip.parent.mkdir(parents=True, exist_ok=True)
-    with zipfile.ZipFile(destino_zip, "w", zipfile.ZIP_DEFLATED) as z:
-        for archivo in sorted(SALIDA.rglob("*")):
-            if archivo.is_file():
-                z.write(archivo, archivo.relative_to(SALIDA))
-    print(f"  {destino_zip.relative_to(RAIZ)}: {destino_zip.stat().st_size / 1e6:.1f} MB (para el Release)")
-    print("Listo. Para verlo: make web-serve  (http://localhost:8000)")
+    if por_defecto and not args.sin_zip:
+        # Todo web/data/ en un zip para adjuntar al Release: el workflow de GitHub
+        # Pages (.github/workflows/pages.yml) lo baja y lo descomprime en web/data/.
+        destino_zip = RAIZ / "data" / "release" / "visor_datos_v1.0.zip"
+        destino_zip.parent.mkdir(parents=True, exist_ok=True)
+        with zipfile.ZipFile(destino_zip, "w", zipfile.ZIP_DEFLATED) as z:
+            for archivo in sorted(salida.rglob("*")):
+                if archivo.is_file():
+                    z.write(archivo, archivo.relative_to(salida))
+        print(f"  {destino_zip.relative_to(RAIZ)}: {destino_zip.stat().st_size / 1e6:.1f} MB (para el Release)")
+    if por_defecto:
+        print("Listo. Para verlo: make web-serve  (http://localhost:8000)")
+    else:
+        print(f"Listo en {salida}")
 
 
 if __name__ == "__main__":

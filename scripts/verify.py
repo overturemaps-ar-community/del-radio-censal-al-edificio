@@ -46,8 +46,9 @@ CHECKS = [
             GROUP BY c.radio_geo_entity_id, c.p_total
         ) x
         WHERE ABS(repartida - p_total) > 0.5
-          AND radio_geo_entity_id NOT IN (
-              SELECT radio_geo_entity_id FROM overture.radios_sin_edificios)""", 0, "="),
+          AND NOT EXISTS (
+              SELECT 1 FROM overture.radios_sin_edificios s
+              WHERE s.radio_geo_entity_id = x.radio_geo_entity_id)""", 0, "="),
     # Indicadores demograficos del Censo 2022 (aditivos, no los usa el
     # pipeline dasimetrico). Umbral bajo a proposito: lo que se verifica es que
     # el ETL corrio y la tabla no quedo vacia, no la cobertura exacta, que
@@ -363,6 +364,23 @@ PUEDEN_FALTAR_EN_BBOX = {
 }
 
 
+def linea_conservacion(metodo: str, poblacion_grilla, poblacion_censo, no_asignada=0):
+    """(estado, texto, ok) de la conservacion de masa de un metodo.
+
+    El metodo por edificios se mide contra la poblacion de los radios que
+    tienen edificios aptos: la de los radios sin edificios no se puede
+    repartir por edificios. Los valores llegan de Postgres como Decimal o
+    float: se pasan todos a float antes de operar.
+    """
+    grilla, censo, sin_edificios = float(poblacion_grilla), float(poblacion_censo), float(no_asignada or 0)
+    base = censo - sin_edificios if metodo == "edificios" else censo
+    pct = 100.0 * grilla / base if base else 0.0
+    ok = pct >= UMBRAL_CONSERVACION_MASA_PCT
+    referencia = (f"{base:,.0f} censados en radios con edificios"
+                  if metodo == "edificios" and sin_edificios else f"{censo:,.0f} censados")
+    return ("OK " if ok else "FALLA"), f"{metodo:<14} {grilla:>12,.0f} hab ({pct:.2f}% de {referencia})", ok
+
+
 def checks_para(a) -> list:
     """CHECKS con los umbrales del area `a` (ver el docstring del modulo)."""
     if not a.radios:
@@ -641,14 +659,22 @@ def main():
                 """)).all()
                 metodos_esperados = {"edificios", "areal_censal"}
                 metodos_encontrados = {f.metodo for f in filas_metodo}
+                # Un radio con poblacion y sin edificios aptos (zona rural sin
+                # mapear) no puede repartirse por edificios: el pipeline la
+                # informa como "poblacion no asignada". El metodo por edificios
+                # se mide contra el resto, y esa poblacion va como aviso.
+                no_asignada = conn.execute(text(
+                    "SELECT COALESCE(SUM(poblacion_no_asignada), 0) FROM overture.radios_sin_edificios"
+                )).scalar() or 0
+                if no_asignada:
+                    print(f"  [AVISO] {int(no_asignada):,} hab en radios sin edificios aptos: "
+                          f"no se reparten por edificios (overture.radios_sin_edificios)")
                 for f in filas_metodo:
-                    pct = 100.0 * f.poblacion_total / poblacion_censo
-                    ok = pct >= UMBRAL_CONSERVACION_MASA_PCT
+                    estado, linea, ok = linea_conservacion(
+                        f.metodo, f.poblacion_total, poblacion_censo, no_asignada)
                     if not ok:
                         fallos += 1
-                    estado = "OK " if ok else "FALLA"
-                    print(f"  [{estado}] {f.metodo:<14} {f.poblacion_total:>12,.0f} hab "
-                          f"({pct:.2f}% de {poblacion_censo:,} censados)")
+                    print(f"  [{estado}] {linea}")
                 faltantes_metodo = metodos_esperados - metodos_encontrados
                 if faltantes_metodo:
                     fallos += 1
