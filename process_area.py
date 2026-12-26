@@ -245,7 +245,12 @@ def main(argv=None) -> int:
         return 2
 
     print(sel.resumen())
-    carpeta = (Path(args.output) / sel.area.slug).resolve()
+    # Sin GBA el resultado es otro: carpeta y base propias, para no pisar la
+    # corrida con GBA del mismo bbox. Las descargas de Overture se comparten.
+    corrida_id = sel.area.slug if config.USAR_GBA else f"{sel.area.slug}_sin_gba"
+    if not config.USAR_GBA:
+        print("  GBA:             desactivado (USAR_GBA=false)")
+    carpeta = (Path(args.output) / corrida_id).resolve()
     archivo_area = carpeta / "area.json"
     sel.area.guardar(archivo_area)
     (carpeta / "seleccion.json").write_text(
@@ -260,14 +265,14 @@ def main(argv=None) -> int:
     # Un manifest viejo diria que el resultado esta completo mientras se rehace.
     (carpeta / "manifest.json").unlink(missing_ok=True)
 
-    base = nombre_base(sel.area.slug)
+    base = nombre_base(corrida_id)
     entorno = {**os.environ, "AREA_ARCHIVO": str(archivo_area), "POSTGRES_DB": base,
                "PYTHONUNBUFFERED": "1"}
     # El resumen final y preparar_base() leen la conexion de este proceso.
     os.environ["AREA_ARCHIVO"] = str(archivo_area)
 
     corrida = Corrida(carpeta, entorno)
-    corrida.escribir(f"\n##### Corrida {sel.area.slug} -- {datetime.now(timezone.utc).isoformat(timespec='seconds')}")
+    corrida.escribir(f"\n##### Corrida {corrida_id} -- {datetime.now(timezone.utc).isoformat(timespec='seconds')}")
     corrida.escribir(f"##### Base: {base}   bbox: {bbox.como_texto()}")
     try:
         corrida.funcion("base", preparar_base, base, args.rehacer)
@@ -295,6 +300,7 @@ def main(argv=None) -> int:
         def resumen():
             datos = {
                 "slug": sel.area.slug,
+                "corrida": corrida_id,
                 "base": base,
                 "bbox_pedido": bbox.como_dict(),
                 "overture_release": config.OVERTURE_RELEASE,
@@ -318,11 +324,12 @@ def main(argv=None) -> int:
     corrida.escribir(f"\nListo en {total / 60:.1f} min. Resultados en {carpeta}")
     corrida.escribir(f"Base: {base} (QGIS / pgAdmin, mismo puerto del .env)")
     if not args.sin_web:
-        corrida.escribir(f"Visor: make web-serve y abrir http://localhost:8000/?datos=/results/{sel.area.slug}/web/")
+        corrida.escribir(f"Visor: make web-serve y abrir http://localhost:8000/?datos=/results/{corrida_id}/web/")
     corrida.cerrar()
     escribir_manifest(carpeta, {
         "version": 1,
         "slug": sel.area.slug,
+        "corrida": corrida_id,
         "bbox_pedido": bbox.como_dict(),
         "overture_release": config.OVERTURE_RELEASE,
         "usar_gba": config.USAR_GBA,

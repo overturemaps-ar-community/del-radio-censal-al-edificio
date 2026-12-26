@@ -90,6 +90,37 @@ Si falta el censo nacional en `data/indec/`, se baja del Release
 Para borrar la base de una corrida:
 `docker compose exec db dropdb -U postgres radio_bbox_<slug>`.
 
+## Procesar un bbox en GitHub Actions (etapa 5)
+
+`.github/workflows/process-area.yml` corre lo mismo en la nube. Se lanza desde
+**Actions > Process area > Run workflow**, eligiendo la rama, o con:
+
+```bash
+gh workflow run process-area.yml --ref feature/procesar-bbox \
+  -f bbox="-57.56,-38.01,-57.53,-37.99" -f use_gba=true -f job_id=prueba-1
+```
+
+GitHub solo muestra el botón si el workflow ya existe en `main`; después usa
+la versión de la rama elegida.
+
+Entradas: `bbox` (obligatorio), `use_gba` (por defecto sí) y `job_id`
+(opcional, letras, números, `-` y `_`: nombra el artifact). Se pasan por
+variables de entorno y se validan antes de usarlas.
+
+La corrida:
+
+1. Compila tippecanoe (versión fija en el workflow) y la imagen de
+   `docker/Dockerfile`. Las dos quedan en la caché de Actions: la primera vez
+   tardan unos minutos, después segundos. La imagen no se publica.
+2. Levanta Postgres con una contraseña descartable y corre
+   `process_area.py`. El censo nacional se baja del Release.
+3. Sube `results/` como artifact `resultado-<job_id o número de corrida>`,
+   aunque falle, por 7 días. Tiempo máximo: 90 minutos.
+
+`USAR_GBA=false` en el entorno apaga GBA sin tocar `config.py` (es lo que hace
+`use_gba=false`); esa corrida usa su propia carpeta y base
+(`<slug>_sin_gba`).
+
 ## Orden del pipeline (`etl/run_pipeline.py`)
 
 | # | Archivo | Qué hace |

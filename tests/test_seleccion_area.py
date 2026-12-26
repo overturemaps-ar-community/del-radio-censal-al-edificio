@@ -256,3 +256,27 @@ def test_sin_red_para_el_censo_da_mensaje(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(fuente, "descargar_release", falla)
     assert process_area.main(["--bbox=-57.56,-38.01,-57.53,-37.99", "--output", str(tmp_path)]) == 2
     assert "no se pudo bajar el censo nacional" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("valor,esperado", [(None, True), ("true", True), ("1", True),
+                                            ("false", False), ("0", False), (" FALSE ", False), ("no", False)])
+def test_usar_gba_desde_el_entorno(valor, esperado):
+    import os
+    import subprocess
+    import sys
+    entorno = {k: v for k, v in os.environ.items() if k != "USAR_GBA"}
+    if valor is not None:
+        entorno["USAR_GBA"] = valor
+    salida = subprocess.run([sys.executable, "-c", "import config; print(config.USAR_GBA)"],
+                            cwd=process_area.RAIZ, env=entorno, capture_output=True, text=True, check=True)
+    assert salida.stdout.strip() == str(esperado)
+
+
+def test_sin_gba_usa_carpeta_propia(censo, tmp_path, monkeypatch):
+    monkeypatch.setattr(fuente, "censo_nacional_disponible", lambda: True)
+    monkeypatch.setattr(config, "USAR_GBA", False)
+    b = bbox_celdas(2, 2, 4, 4)
+    assert process_area.main([f"--bbox={b.como_texto()}", "--output", str(tmp_path), "--solo-area"]) == 0
+    assert (tmp_path / f"{slug_de(b)}_sin_gba" / "area.json").exists()
+    assert not (tmp_path / slug_de(b)).exists()
+    assert process_area.nombre_base(f"{slug_de(b)}_sin_gba").startswith("radio_bbox_")

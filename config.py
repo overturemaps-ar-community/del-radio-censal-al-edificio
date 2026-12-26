@@ -1,5 +1,6 @@
 """Configuracion central del proyecto: rutas, alcance geografico y parametros del pipeline Overture/GBA."""
 
+import os
 import pathlib
 
 PROJECT_ROOT = pathlib.Path(__file__).parent
@@ -45,7 +46,11 @@ OVERTURE_S3_BASE = f"s3://overturemaps-us-west-2/release/{OVERTURE_RELEASE}"
 # con los defaults (pisos_estimados=1 para todo edificio). Requiere que
 # etl/gba/download_gba.py + etl/gba/load_gba.py ya hayan corrido (build_all.sh lo hace
 # automaticamente si USAR_GBA=True).
-USAR_GBA = True
+#
+# La variable de entorno USAR_GBA=false lo apaga sin tocar este archivo: es lo
+# que usa la entrada use_gba de .github/workflows/process-area.yml. Sin la
+# variable, queda activado.
+USAR_GBA = os.environ.get("USAR_GBA", "true").strip().lower() not in ("0", "false", "no")
 
 GBA_DIR = DATA_DIR / "gba_raw"
 
