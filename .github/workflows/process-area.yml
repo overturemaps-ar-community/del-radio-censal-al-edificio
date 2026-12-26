@@ -64,9 +64,9 @@ jobs:
           echo "NOMBRE_ARTIFACT=resultado-${JOB_ID:-$GITHUB_RUN_ID}" >> "$GITHUB_ENV"
           echo "bbox=$BBOX  use_gba=$USAR_GBA  job_id=${JOB_ID:-(ninguno)}"
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: '3.12'
           cache: pip
@@ -79,7 +79,7 @@ jobs:
       # version y queda en la cache de Actions.
       - name: Cache de tippecanoe
         id: cache-tippecanoe
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/tippecanoe
           key: tippecanoe-${{ env.TIPPECANOE_VERSION }}-${{ runner.os }}
@@ -102,10 +102,10 @@ jobs:
       # La imagen de docker/Dockerfile (PostGIS + h3-pg) se compila con la
       # cache de Actions: la primera vez tarda unos minutos, despues segundos.
       # No se publica en ningun registro.
-      - uses: docker/setup-buildx-action@v3
+      - uses: docker/setup-buildx-action@v4
 
       - name: Imagen de Postgres + PostGIS + H3
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@v7
         with:
           context: ./docker
           file: ./docker/Dockerfile
@@ -152,7 +152,7 @@ jobs:
 
       - name: Guardar el resultado
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: ${{ env.NOMBRE_ARTIFACT }}
           path: results/
