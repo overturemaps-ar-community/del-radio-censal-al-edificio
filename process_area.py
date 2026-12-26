@@ -194,6 +194,30 @@ def escribir_manifest(carpeta: Path, datos: dict) -> Path:
     return destino
 
 
+def categorias_sin_clasificar() -> list[dict]:
+    """Categorias de los lugares del area que no estan en dim.poi_category, con
+    su basic_category de Overture (ayuda a clasificarlas) y la cantidad."""
+    from sqlalchemy import text
+
+    from database.connection.database import get_engine
+    engine = get_engine()
+    try:
+        with engine.connect() as conn:
+            filas = conn.execute(text("""
+                SELECT p.category_primary AS categoria,
+                       mode() WITHIN GROUP (ORDER BY p.basic_category) AS basic_category,
+                       count(*) AS lugares
+                FROM overture.places p
+                LEFT JOIN dim.poi_category c ON c.category_primary = p.category_primary
+                WHERE p.category_primary IS NOT NULL AND c.category_primary IS NULL
+                GROUP BY 1
+                ORDER BY 3 DESC, 1
+            """)).mappings().all()
+    finally:
+        engine.dispose()
+    return [dict(f) for f in filas]
+
+
 def resumen_base() -> dict:
     """Totales de la base de la corrida (POSTGRES_DB ya apunta a ella)."""
     from sqlalchemy import text
@@ -311,6 +335,8 @@ def main(argv=None) -> int:
             }
             (carpeta / "resumen.json").write_text(
                 json.dumps(datos, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+            (carpeta / "categorias_sin_clasificar.json").write_text(
+                json.dumps(categorias_sin_clasificar(), ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
         corrida.funcion("resumen", resumen)
         if not args.sin_web:
             corrida.script("web", "scripts/export_web.py", "--salida", str(carpeta / "web"), "--sin-zip")

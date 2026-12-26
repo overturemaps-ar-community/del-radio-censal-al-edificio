@@ -143,8 +143,41 @@ jobs:
           docker logs db
           exit 1
 
+      # /usr/bin/time -v registra la memoria maxima del proceso de Python
+      # (los scripts del pipeline son hijos suyos); la de Postgres se mide
+      # aparte, en "Medir recursos".
       - name: Procesar el bbox
-        run: python process_area.py --bbox="$BBOX" --output=results
+        run: |
+          if [ ! -x /usr/bin/time ]; then sudo apt-get install -y -q time; fi
+          mkdir -p results
+          df -B1 --output=used / | tail -1 > "$RUNNER_TEMP/disco_antes"
+          /usr/bin/time -v -o "$RUNNER_TEMP/time_python.txt" \
+            python process_area.py --bbox="$BBOX" --output=results
+
+      # Para la etapa 6 (medicion): memoria maxima de Postgres y de Python,
+      # tamano de las bases, disco y datos descargados. Se escribe aunque la
+      # corrida falle.
+      - name: Medir recursos
+        if: always()
+        run: |
+          mkdir -p results
+          mem_db=$(docker exec db cat /sys/fs/cgroup/memory.peak 2>/dev/null || true)
+          bytes_bases=$(docker exec db psql -U postgres -d overture_mdp -tAc \
+            "SELECT sum(pg_database_size(datname)) FROM pg_database" 2>/dev/null || true)
+          rss_kb=$(awk -F': ' '/Maximum resident set size/ {print $2}' "$RUNNER_TEMP/time_python.txt" 2>/dev/null || true)
+          antes=$(cat "$RUNNER_TEMP/disco_antes" 2>/dev/null || true)
+          despues=$(df -B1 --output=used / | tail -1)
+          datos=$(du -sb data 2>/dev/null | cut -f1 || true)
+          jq -n \
+            --arg mem_db "$mem_db" --arg bases "$bytes_bases" --arg rss_kb "$rss_kb" \
+            --arg antes "$antes" --arg despues "$despues" --arg datos "$datos" \
+            'def num: if . == "" then null else tonumber end;
+             {memoria_max_postgres_bytes: ($mem_db | num),
+              memoria_max_python_bytes: (($rss_kb | num) as $k | if $k == null then null else $k * 1024 end),
+              tamano_bases_bytes: ($bases | num),
+              disco_usado_por_la_corrida_bytes: (if $antes == "" then null else ($despues | tonumber) - ($antes | tonumber) end),
+              datos_descargados_bytes: ($datos | num)}' > results/recursos.json
+          cat results/recursos.json
 
       - name: Logs de Postgres
         if: failure()
