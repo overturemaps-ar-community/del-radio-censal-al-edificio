@@ -42,11 +42,19 @@ FROM h3.cell;
 CREATE INDEX ix_cell_utm_geom ON cell_utm USING GIST (geom_utm);
 ANALYZE cell_utm;
 
+-- ST_MakeValid despues de proyectar: hay radios validos en grados que al
+-- pasar a UTM quedan con una auto-interseccion (2 en todo el pais, en Chaco
+-- y Buenos Aires) y harian fallar ST_Intersection. Sobre una geometria
+-- valida no cambia nada; CollectionExtract(..., 3) se queda con los
+-- poligonos si make_valid devuelve una coleccion.
 CREATE TEMP TABLE entidad_utm AS
 SELECT
     id AS geo_entity_id,
     type_id,
-    ST_Transform(geom, :srid_metrico) AS geom_utm
+    CASE WHEN ST_IsValid(ST_Transform(geom, :srid_metrico))
+         THEN ST_Transform(geom, :srid_metrico)
+         ELSE ST_CollectionExtract(ST_MakeValid(ST_Transform(geom, :srid_metrico)), 3)
+    END AS geom_utm
 FROM geo.geo_entity
 WHERE type_id IN (3, 5);   -- 3=departamento, 5=radio censal
 

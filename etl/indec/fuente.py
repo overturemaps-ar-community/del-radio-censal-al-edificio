@@ -56,11 +56,13 @@ DATASETS = {
 INDICADORES = ("hogares", "personas", "transporte", "estratificacion", "entorno")
 
 # SHA-256 de cada archivo del Release config.INDEC_RELEASE_URL
-# (indec-censo2022-v1). Fijados aca, y no leidos del SHA256SUMS del Release,
-# para que un archivo reemplazado alla no pase el control.
+# (indec-censo2022-v2). Fijados aca, y no leidos del SHA256SUMS del Release,
+# para que un archivo reemplazado alla no pase el control. La v2 solo cambia
+# Departamentos_2010.parquet (comunas de CABA armadas con sus radios y uniones
+# validas en UTM); los otros siete son los mismos bytes que la v1.
 SHA256_RELEASE = {
     "Censo2022.parquet": "fd74a6e2ded8e8e5dbc35b12f99a48cea23ec0dcff02bde1c5b7d20584319ead",
-    "Departamentos_2010.parquet": "22d5bb5e1bcb6b673d02a5cd30496873c0069b31e2e581188dc3b99f3b175607",
+    "Departamentos_2010.parquet": "09f461558092043937cae701615cd96e0d7f8b761725020c120c26b52dcde148",
     "EntornoUrbano_2022.parquet": "318b3b253a5bfc54b8db1b5f4088feaba5b2a130bbe9bdd564fe93ddd925073e",
     "EstratificacionRadios_2022.parquet": "0779ecc01b46c5601d7553f765fad981e6af541640e4749083843ae215237d7a",
     "IndicadoresHogares_2022.parquet": "fceaa8cf727b2be33a28d08ff1caad5e2b67854cfc1cedec75402efbea6fb411",

@@ -59,9 +59,25 @@ radio de Santiago del Estero).
 | `Provincias_2010` | 24 | — |
 
 `Departamentos_2010.parquet` trae los 527 departamentos con radios en 2022.
-509 conservan la geometría de 2010. Los 18 que no existían con ese código (las
-15 comunas de CABA, renumeradas; Chascomús y Lezama; Río Grande, Tolhuin y
-Ushuaia) se arman uniendo sus radios, y lo indica la columna `fuente`.
+507 conservan la geometría de 2010. Los otros 20 se arman uniendo sus radios,
+y lo indica la columna `fuente`:
+
+- Los 5 que no existían con ese código: Chascomús y Lezama; Río Grande,
+  Tolhuin y Ushuaia.
+- Las 15 comunas de CABA. Se renumeraron en 2022, y dos códigos se repiten con
+  otro territorio: `02007` era la Comuna 7 y ahora es la Comuna 1; `02014` era
+  la Comuna 14 y ahora es la Comuna 2.
+
+La unión se hace en metros (UTM de cada departamento) con una grilla de 1 cm.
+Unida en grados, dejaba astillas en los bordes internos que, al proyectar,
+volvían inválida la geometría. Esa versión se publicó como
+`indec-censo2022-v1` y se reemplazó por `indec-censo2022-v2`, que solo cambia
+este archivo.
+
+El censo trae además radios que se superponen en tiras de hasta unos 40 m²
+(1.118 pares en CABA, 252 en Mar del Plata). Un edificio cuyo punto cae en una
+de esas tiras se asigna a un solo radio, el de menor id
+(`etl/overture/03_redistribucion_dasimetrica.sql`).
 
 ## Vistas del proyecto QGIS
 

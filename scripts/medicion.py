@@ -6,10 +6,12 @@ Actions (process-area.yml) y despues se juntan en una tabla.
 
     python scripts/medicion.py plan      # area efectiva de cada bbox (local, sin Actions)
     python scripts/medicion.py lanzar    # dispara las 9 corridas (gh workflow run)
+    python scripts/medicion.py lanzar --zonas densa   # solo las de esa zona
     python scripts/medicion.py juntar    # baja los artifacts y escribe docs/MEDICION.md
 
 `lanzar` y `juntar` usan la CLI de GitHub (gh) con la sesion de quien lo
-corre. `juntar` se puede repetir: baja solo lo que falta.
+corre. `juntar` se puede repetir: baja solo los artifacts nuevos, y si una
+medicion se volvio a lanzar, reemplaza la anterior por la mas reciente.
 """
 
 import argparse
@@ -17,6 +19,7 @@ import csv
 import json
 import math
 import os
+import shutil
 import subprocess
 import sys
 import time
@@ -71,28 +74,65 @@ def plan() -> None:
             print(f"{job_id:<24} {nombre:<16} NO PASA: {e}")
 
 
-def lanzar(espera_s: float = 3.0) -> None:
-    for job_id, _, _, _, bbox in corridas():
-        subprocess.run(
-            ["gh", "workflow", "run", WORKFLOW, "--ref", RAMA,
-             "-f", f"bbox={bbox.como_texto()}", "-f", "use_gba=true", "-f", f"job_id={job_id}"],
-            check=True,
-        )
-        print(f"  lanzada {job_id}")
+def lanzar(zonas=None, espera_s: float = 3.0, intentos: int = 3) -> None:
+    for job_id, clave, _, _, bbox in corridas():
+        if zonas and clave not in zonas:
+            continue
+        comando = ["gh", "workflow", "run", WORKFLOW, "--ref", RAMA,
+                   "-f", f"bbox={bbox.como_texto()}", "-f", "use_gba=true", "-f", f"job_id={job_id}"]
+        # Un corte de red con la API de GitHub no deberia frenar el resto.
+        for intento in range(1, intentos + 1):
+            if subprocess.run(comando).returncode == 0:
+                print(f"  lanzada {job_id}")
+                break
+            if intento < intentos:
+                print(f"  {job_id}: fallo el pedido, reintento en {10 * intento} s...")
+                time.sleep(10 * intento)
+        else:
+            sys.exit(f"No se pudo lanzar {job_id} despues de {intentos} intentos: "
+                     f"revisar la conexion y volver a correr (repite las ya lanzadas).")
         time.sleep(espera_s)  # sin rafagas contra la API
     print(f"\nSeguirlas con: gh run list --workflow={WORKFLOW} --limit 9")
 
 
+def ultimo_artifact(job_id: str) -> tuple[int, int] | None:
+    """(id del artifact, id de la corrida) del artifact mas nuevo de esa medicion."""
+    r = subprocess.run(
+        ["gh", "api", f"repos/{{owner}}/{{repo}}/actions/artifacts?name=resultado-{job_id}&per_page=20",
+         "--jq", "[.artifacts[] | select(.expired | not)] | sort_by(.created_at) | last "
+                 "| if . == null then empty else \"\\(.id) \\(.workflow_run.id)\" end"],
+        capture_output=True, text=True)
+    if r.returncode != 0 or not r.stdout.strip():
+        return None
+    artifact, corrida = r.stdout.split()
+    return int(artifact), int(corrida)
+
+
 def bajar(job_id: str) -> Path | None:
+    """Baja el artifact mas nuevo de la medicion; si ya estaba ese mismo, no hace nada.
+
+    Volver a lanzar una medicion (por ejemplo despues de corregir algo) deja
+    un artifact nuevo con el mismo nombre: se reemplaza el anterior.
+    """
     carpeta = DESTINO / job_id
-    if (carpeta / "recursos.json").exists():
+    ultimo = ultimo_artifact(job_id)
+    if ultimo is None:
+        print(f"  {job_id}: sin artifact todavia")
+        return carpeta if (carpeta / "recursos.json").exists() else None
+    artifact, corrida = ultimo
+    marca = carpeta / ".artifact"
+    if marca.exists() and marca.read_text().strip() == str(artifact):
         return carpeta
-    carpeta.mkdir(parents=True, exist_ok=True)
-    r = subprocess.run(["gh", "run", "download", "-n", f"resultado-{job_id}", "-D", str(carpeta)],
+    if carpeta.exists():
+        shutil.rmtree(carpeta)
+    carpeta.mkdir(parents=True)
+    r = subprocess.run(["gh", "run", "download", str(corrida), "-n", f"resultado-{job_id}", "-D", str(carpeta)],
                        capture_output=True, text=True)
     if r.returncode != 0:
-        print(f"  {job_id}: sin artifact todavia ({r.stderr.strip()[:80]})")
+        print(f"  {job_id}: no se pudo bajar ({r.stderr.strip()[:80]})")
         return None
+    marca.write_text(f"{artifact}\n")
+    print(f"  {job_id}: bajado el artifact {artifact} (corrida {corrida})")
     return carpeta
 
 
@@ -209,8 +249,13 @@ def juntar() -> None:
 def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     p.add_argument("accion", choices=("plan", "lanzar", "juntar"))
+    p.add_argument("--zonas", nargs="+", choices=[z[0] for z in ZONAS],
+                   help="con lanzar: solo esas zonas (ej. --zonas densa)")
     args = p.parse_args(argv)
-    {"plan": plan, "lanzar": lanzar, "juntar": juntar}[args.accion]()
+    if args.accion == "lanzar":
+        lanzar(args.zonas)
+    else:
+        {"plan": plan, "juntar": juntar}[args.accion]()
 
 
 if __name__ == "__main__":

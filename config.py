@@ -197,9 +197,10 @@ MARGEN_DESCARGA_M = 100.0
 # Envolvente de la Argentina continental, Tierra del Fuego y Malvinas (grados).
 ARGENTINA_BBOX = (-73.6, -55.1, -53.6, -21.7)
 
-# Release de datos con el censo nacional en GeoParquet (etapa 3).
+# Release de datos con el censo nacional en GeoParquet (etapa 3). La v2
+# corrige los departamentos (ver etl/indec/fuente.py, SHA256_RELEASE).
 INDEC_RELEASE_URL = (
     "https://github.com/overturemaps-ar-community/del-radio-censal-al-edificio/"
-    "releases/download/indec-censo2022-v1"
+    "releases/download/indec-censo2022-v2"
 )
 

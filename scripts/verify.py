@@ -53,6 +53,14 @@ CHECKS = [
     # pipeline dasimetrico). Umbral bajo a proposito: lo que se verifica es que
     # el ETL corrio y la tabla no quedo vacia, no la cobertura exacta, que
     # varia entre datasets (ver el bloque de cobertura mas abajo).
+    # Cada edificio reparte la poblacion de un solo radio, aunque su punto
+    # caiga en una superposicion de dos radios del censo (ver
+    # etl/overture/03_redistribucion_dasimetrica.sql).
+    ("Edificios asignados a mas de un radio",
+     """SELECT count(*) FROM (
+            SELECT building_id FROM overture.poblacion_dasimetrica
+            GROUP BY building_id HAVING count(*) > 1
+        ) x""", 0, "="),
     ("Indicadores de hogares",
      "SELECT count(*) FROM demo.censo2022_hogar_indicadores_radio", 100, ">"),
     ("Indicadores de personas",

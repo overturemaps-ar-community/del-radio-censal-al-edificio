@@ -34,6 +34,14 @@
 -- corre ANTES que este archivo). Es la misma columna que usa
 -- etl/h3/03_asignar_h3_index.sql para el h3_index: D10 de
 -- docs/METODOLOGIA.md (ancla geometrica unica del edificio).
+--
+-- Un edificio va a UN solo radio. El censo trae radios que se superponen en
+-- tiras de hasta ~40 m2 (1.118 pares en CABA, 252 en Mar del Plata): si el
+-- punto representativo cae en una, ST_Contains lo daria en los dos radios y
+-- el edificio quedaria con una sola de sus dos partes de poblacion (la
+-- grilla por edificios perderia la otra). DISTINCT ON se queda con el radio
+-- de menor id, siempre el mismo. En Mar del Plata ningun punto cae en una
+-- superposicion: no cambia nada.
 
 DROP TABLE IF EXISTS overture.poblacion_dasimetrica CASCADE;
 
@@ -57,12 +65,17 @@ WITH edificios_en_radio AS (
      AND ST_Contains(r.geom, b.punto_representativo)
     WHERE b.apto_dasimetrico
 ),
+edificios_en_radio_unico AS (
+    SELECT DISTINCT ON (building_id) *
+    FROM edificios_en_radio
+    ORDER BY building_id, radio_geo_entity_id
+),
 peso_por_radio AS (
     SELECT
         radio_geo_entity_id,
         SUM(peso) AS peso_total_radio,
         COUNT(*)  AS edificios
-    FROM edificios_en_radio
+    FROM edificios_en_radio_unico
     GROUP BY radio_geo_entity_id
 ),
 edificios_con_share AS (
@@ -75,7 +88,7 @@ edificios_con_share AS (
         p.peso_total_radio,
         p.edificios AS edificios_en_radio,
         e.peso / p.peso_total_radio AS share
-    FROM edificios_en_radio e
+    FROM edificios_en_radio_unico e
     JOIN peso_por_radio p ON p.radio_geo_entity_id = e.radio_geo_entity_id
 )
 SELECT

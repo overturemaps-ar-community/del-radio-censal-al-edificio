@@ -84,7 +84,7 @@ radios coincidan con el área, y que cada radio reparta exactamente su
 población del censo.
 
 Si falta el censo nacional en `data/indec/`, se baja del Release
-`indec-censo2022-v1` y se verifica cada archivo con el SHA-256 fijado en
+`indec-censo2022-v2` y se verifica cada archivo con el SHA-256 fijado en
 `etl/indec/fuente.py`.
 
 Para borrar la base de una corrida:

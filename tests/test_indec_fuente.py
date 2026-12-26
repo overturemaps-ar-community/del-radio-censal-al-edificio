@@ -138,7 +138,8 @@ def test_departamento_nuevo_se_arma_con_sus_radios(datos):
     assert por_codigo.loc["06357", "fuente"] == "Departamentos_2010"
     assert por_codigo.loc["06218", "fuente"] == "radios_censo2022"
     assert por_codigo.loc["06218", "NOMBRE"] == "Chascomus"
-    assert por_codigo.loc["06218", "geometry"].equals(box(5, 5, 6, 6))
+    # La union pasa por UTM ida y vuelta: mismo cuadrado, a menos de 1 cm.
+    assert por_codigo.loc["06218", "geometry"].symmetric_difference(box(5, 5, 6, 6)).area < 1e-7
 
 
 def test_parquet_ordenado_y_con_bbox(datos):
@@ -168,3 +169,35 @@ def test_area_departamentos_y_provincias():
     assert dos.provincias == ("06", "14")
     with pytest.raises(ValueError, match="5 digitos"):
         replace(mdp, otros_departamentos=("6357",))
+
+
+def test_comunas_de_caba_salen_de_sus_radios_y_quedan_validas(tmp_path):
+    """02007 existe en 2010 como Comuna 7 y en 2022 es la Comuna 1: tiene que
+    salir de sus radios. Dos radios con una ranura de 1e-9 grados entre si
+    tienen que quedar en un solo poligono valido, tambien en UTM."""
+    prep = cargar_preparador()
+    raw = tmp_path / "raw"
+    escribir_shapefile(
+        gpd.GeoDataFrame({"CODIGO": ["02007", "06357"], "NOMBRE": ["Comuna 7", "General Pueyrredon"],
+                          "IDPROV": ["02", "06"], "PROV": ["CABA", "Buenos Aires"]},
+                         geometry=[box(-58.53, -34.65, -58.50, -34.62), box(-57.7, -38.1, -57.5, -37.9)],
+                         crs="EPSG:4326"),
+        raw, "Departamentos_2010")
+    censo = gpd.GeoDataFrame(
+        {"REDCODE": ["020070101", "020070102", "063570101"], "dpto": ["02007", "02007", "06357"],
+         "DPTO_1": ["Comuna 1", "Comuna 1", "General Pueyrredon"], "CODPROV": ["02", "02", "06"],
+         "PROV_1": ["CABA", "CABA", "Buenos Aires"]},
+        geometry=[box(-58.38, -34.61, -58.37, -34.60), box(-58.37 + 1e-9, -34.61, -58.36, -34.60),
+                  box(-57.6, -38.0, -57.59, -37.99)],
+        crs="EPSG:4326")
+
+    deps = prep.departamentos(raw, censo).set_index("dpto")
+    comuna = deps.loc["02007"]
+    assert comuna["fuente"] == "radios_censo2022"
+    assert comuna["NOMBRE"] == "Comuna 1"
+    assert comuna.geometry.geom_type == "Polygon"
+    assert comuna.geometry.is_valid
+    assert gpd.GeoSeries([comuna.geometry], crs="EPSG:4326").to_crs(32721).iloc[0].is_valid
+    assert comuna.geometry.bounds == pytest.approx((-58.38, -34.61, -58.36, -34.60), abs=1e-6)
+    # Fuera de CABA, un codigo que existe en 2010 conserva esa geometria.
+    assert deps.loc["06357", "fuente"] == "Departamentos_2010"
