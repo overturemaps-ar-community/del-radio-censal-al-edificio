@@ -1,4 +1,4 @@
-"""Carga los radios censales de General Pueyrredon (Censo 2022 INDEC).
+"""Carga los radios censales de los departamentos del area (Censo 2022 INDEC).
 
 Inserta en dos tablas:
   1. geo.geo_entity      -> el radio como entidad geografica (tipo RADIO_CENSAL)
@@ -13,9 +13,7 @@ import sys
 
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "../../")))
 
-import geopandas as gpd
-
-import config
+import area
 from database.connection.database import get_session
 from database.models.demo import Censo2022Radio
 from database.models.geo import GeoEntity, GeoEntityType
@@ -27,60 +25,37 @@ from etl.commons import (
     safe_int,
     to_multipolygon_wkt,
 )
-
-
-def filter_to_department(gdf):
-    """Filtra el shapefile (nacional o ya recortado) al departamento configurado, por codigo o, si no matchea, por nombre."""
-    target_code = config.DEPARTAMENTO_CODIGO
-    target_name = normalize_text(config.DEPARTAMENTO_NOMBRE)
-
-    for field in ["CODDPTO", "DPTO"]:
-        if field in gdf.columns:
-            subset = gdf[gdf[field].astype(str).str.zfill(5) == target_code]
-            if not subset.empty:
-                print(f"  Filtrado por {field}={target_code}: {len(subset)} radios.")
-                return subset
-
-    for field in ["DPTO_1", "NOMDPTO", "DPTO"]:
-        if field in gdf.columns:
-            subset = gdf[gdf[field].apply(normalize_text) == target_name]
-            if not subset.empty:
-                print(f"  Filtrado por nombre {field}='{target_name}': {len(subset)} radios.")
-                return subset
-
-    raise ValueError(
-        f"No se pudieron filtrar radios para {config.DEPARTAMENTO_NOMBRE} "
-        f"(codigo {target_code}). Columnas disponibles: {list(gdf.columns)}"
-    )
+from etl.indec import fuente
 
 
 def main():
-    shapefile = config.indec_path("Censo2022/Censo2022.shp")
-    if not shapefile.exists():
-        raise FileNotFoundError(
-            f"No se encuentra {shapefile}\n"
-            f"Correr primero: bash scripts/descargar_datos.sh"
-        )
-
-    print(f"Leyendo {shapefile.name} (archivo grande, puede tardar ~1 min)...")
-    gdf = gpd.read_file(shapefile)
-    print(f"  {len(gdf)} radios en el shapefile.")
-
-    gdf = filter_to_department(gdf)
+    codigos = area.actual().departamentos
+    radios = area.actual().radios
+    print(f"Leyendo {fuente.origen('censo').name}...")
+    gdf = fuente.leer("censo", codigos, radios=radios or None)
+    print(f"  {len(gdf)} radios de {len(codigos)} departamento(s).")
+    sin_radios = set(codigos) - set(gdf["dpto"])
+    if sin_radios:
+        raise ValueError(f"Departamentos sin radios en el censo: {sorted(sin_radios)}")
+    if radios and len(gdf) != len(set(radios)):
+        faltan = sorted(set(radios) - set(gdf["REDCODE"]))
+        raise ValueError(f"{len(faltan)} radios del area no estan en el censo: {faltan[:5]}...")
 
     session = get_session()
     try:
         type_department = session.query(GeoEntityType).filter_by(name="DEPARTMENT").one()
         type_radio = session.query(GeoEntityType).filter_by(name="RADIO_CENSAL").one()
 
-        department = (
-            session.query(GeoEntity)
-            .filter_by(type_id=type_department.id, code=config.DEPARTAMENTO_CODIGO)
-            .one_or_none()
-        )
-        if not department:
+        departamento_por_codigo = {
+            d.code: d
+            for d in session.query(GeoEntity)
+            .filter(GeoEntity.type_id == type_department.id, GeoEntity.code.in_(codigos))
+            .all()
+        }
+        faltan = set(codigos) - set(departamento_por_codigo)
+        if faltan:
             raise ValueError(
-                f"No existe el departamento {config.DEPARTAMENTO_CODIGO} en la base. "
+                f"No existen los departamentos {sorted(faltan)} en la base. "
                 f"Correr primero load_departments.py"
             )
 
@@ -121,7 +96,7 @@ def main():
                     name=f"Radio {redcode}",
                     normalized_name=normalize_text(f"Radio {redcode}"),
                     type_id=type_radio.id,
-                    parent_id=department.id,
+                    parent_id=departamento_por_codigo[row["dpto"]].id,
                     code=redcode,
                     source="INDEC_CENSO_2022",
                     geom=to_multipolygon_wkt(row["geometry"]),
@@ -174,7 +149,7 @@ def main():
         total_pob = (
             session.query(Censo2022Radio)
             .join(GeoEntity, GeoEntity.id == Censo2022Radio.radio_geo_entity_id)
-            .filter(GeoEntity.parent_id == department.id)
+            .filter(GeoEntity.parent_id.in_([d.id for d in departamento_por_codigo.values()]))
             .with_entities(Censo2022Radio.p_total)
             .all()
         )
@@ -184,7 +159,7 @@ def main():
             f"Radios: {radios_loaded} insertados, {radios_skipped} ya existian. "
             f"Datos censales: {facts_loaded} insertados, {facts_skipped} ya existian."
         )
-        print(f"Poblacion total cargada para {config.DEPARTAMENTO_NOMBRE}: {suma:,} habitantes.")
+        print(f"Poblacion total cargada para {area.actual().nombre}: {suma:,} habitantes.")
         if snapshot is None:
             print("Sin filas nuevas: no se registro un snapshot nuevo de 'censo2022' "
                   "(se mantiene el vigente).")

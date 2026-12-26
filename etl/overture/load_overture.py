@@ -24,6 +24,7 @@ sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "../.
 import duckdb
 from sqlalchemy import text
 
+import area
 import config
 from database.connection.database import get_database_url, get_engine, get_session
 from etl.commons import registrar_snapshot
@@ -90,18 +91,18 @@ def main():
         conn.commit()
 
     cargar_tabla(
-        engine, config.BUILDINGS_PARQUET, "buildings",
+        engine, area.actual().buildings_parquet, "buildings",
         ["id", "name", "class", "subtype", "height", "num_floors", "geom", "snapshot_id"],
         f"""SELECT id, name, class, subtype, height, num_floors,
                    ST_Multi(geometry) AS geom, {snapshot_id} AS snapshot_id
-            FROM read_parquet('{config.BUILDINGS_PARQUET}')""",
+            FROM read_parquet('{area.actual().buildings_parquet}')""",
     )
     cargar_tabla(
-        engine, config.PLACES_PARQUET, "places",
+        engine, area.actual().places_parquet, "places",
         ["id", "name", "category_primary", "basic_category", "taxonomy_primary", "confidence", "geom", "snapshot_id"],
         f"""SELECT id, name, category_primary, basic_category, taxonomy_primary,
                    confidence, geometry AS geom, {snapshot_id} AS snapshot_id
-            FROM read_parquet('{config.PLACES_PARQUET}')""",
+            FROM read_parquet('{area.actual().places_parquet}')""",
     )
 
     print("Actualizando estadisticas (ANALYZE)...")

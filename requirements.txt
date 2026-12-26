@@ -9,6 +9,8 @@ geopandas==1.1.1
 pandas==2.3.3
 numpy==2.2.6
 shapely==2.1.1
+# GeoParquet nacional del INDEC (data/indec/, scripts/preparar_indec_nacional.py)
+pyarrow==27.0.0
 
 # Overture: se consulta el release publico en S3 via DuckDB + extension spatial.
 # Es la via oficial recomendada por la documentacion de Overture y evita depender

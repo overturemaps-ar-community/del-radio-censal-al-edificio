@@ -1,0 +1,160 @@
+# Procesa un bbox en la nube: lo mismo que process_area.py en la Mac.
+#
+# Se lanza a mano (Actions > Process area > Run workflow) o por la API
+# (workflow_dispatch), que es lo que va a hacer el Worker de la etapa 8.
+# Levanta un Postgres + PostGIS + H3 temporal, corre process_area.py y deja
+# results/ como artifact de la corrida, aunque falle.
+#
+# Seguridad: las entradas se pasan a los pasos por variables de entorno y se
+# validan antes de usarlas. Nunca van dentro de un "run:" con ${{ }}: un texto
+# armado a proposito se ejecutaria como comando.
+name: Process area
+
+on:
+  workflow_dispatch:
+    inputs:
+      bbox:
+        description: 'xmin,ymin,xmax,ymax en grados, ej. -57.56,-38.01,-57.53,-37.99'
+        required: true
+        type: string
+      use_gba:
+        description: 'Usar alturas de GlobalBuildingAtlas'
+        required: false
+        type: boolean
+        default: true
+      job_id:
+        description: 'Identificador de la corrida (opcional; letras, numeros, - y _)'
+        required: false
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+# Dos pedidos del mismo job_id no corren a la vez; sin job_id, cada corrida es propia.
+concurrency:
+  group: process-area-${{ inputs.job_id || github.run_id }}
+  cancel-in-progress: false
+
+env:
+  TIPPECANOE_VERSION: '2.79.0'
+  POSTGRES_IMAGE: radio-edificio-db:ci
+
+jobs:
+  procesar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      BBOX: ${{ inputs.bbox }}
+      USAR_GBA: ${{ inputs.use_gba && 'true' || 'false' }}
+      JOB_ID: ${{ inputs.job_id }}
+    steps:
+      - name: Validar entradas
+        run: |
+          # [[ =~ ]] compara el valor entero (grep miraria linea por linea).
+          numero='-?[0-9]+(\.[0-9]+)?'
+          if ! [[ "$BBOX" =~ ^$numero,$numero,$numero,$numero$ ]]; then
+            echo "::error::bbox invalido: tienen que ser cuatro numeros separados por comas"
+            exit 1
+          fi
+          if [ -n "$JOB_ID" ] && ! [[ "$JOB_ID" =~ ^[A-Za-z0-9_-]{1,64}$ ]]; then
+            echo "::error::job_id invalido: solo letras, numeros, - y _ (hasta 64)"
+            exit 1
+          fi
+          echo "NOMBRE_ARTIFACT=resultado-${JOB_ID:-$GITHUB_RUN_ID}" >> "$GITHUB_ENV"
+          echo "bbox=$BBOX  use_gba=$USAR_GBA  job_id=${JOB_ID:-(ninguno)}"
+
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: requirements.txt
+
+      - name: Dependencias de Python
+        run: pip install -r requirements.txt
+
+      # Tippecanoe no tiene binario oficial para Linux: se compila una vez por
+      # version y queda en la cache de Actions.
+      - name: Cache de tippecanoe
+        id: cache-tippecanoe
+        uses: actions/cache@v4
+        with:
+          path: ~/tippecanoe
+          key: tippecanoe-${{ env.TIPPECANOE_VERSION }}-${{ runner.os }}
+
+      - name: Compilar tippecanoe
+        if: steps.cache-tippecanoe.outputs.cache-hit != 'true'
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q build-essential libsqlite3-dev zlib1g-dev
+          git clone -q --depth 1 --branch "$TIPPECANOE_VERSION" https://github.com/felt/tippecanoe.git /tmp/tippecanoe
+          make -C /tmp/tippecanoe -j"$(nproc)" >/dev/null
+          mkdir -p ~/tippecanoe
+          cp /tmp/tippecanoe/tippecanoe ~/tippecanoe/
+
+      - name: tippecanoe en el PATH
+        run: |
+          echo "$HOME/tippecanoe" >> "$GITHUB_PATH"
+          "$HOME/tippecanoe/tippecanoe" --version
+
+      # La imagen de docker/Dockerfile (PostGIS + h3-pg) se compila con la
+      # cache de Actions: la primera vez tarda unos minutos, despues segundos.
+      # No se publica en ningun registro.
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Imagen de Postgres + PostGIS + H3
+        uses: docker/build-push-action@v6
+        with:
+          context: ./docker
+          file: ./docker/Dockerfile
+          platforms: linux/amd64
+          tags: ${{ env.POSTGRES_IMAGE }}
+          load: true
+          push: false
+          cache-from: type=gha,scope=postgres-h3
+          cache-to: type=gha,scope=postgres-h3,mode=max
+
+      - name: Levantar Postgres
+        run: |
+          # Contrasena descartable: la base vive solo lo que dura esta corrida.
+          clave="$(openssl rand -hex 16)"
+          echo "::add-mask::$clave"
+          cat > .env <<EOF
+          POSTGRES_USER=postgres
+          POSTGRES_PASSWORD=$clave
+          POSTGRES_DB=overture_mdp
+          POSTGRES_HOST=localhost
+          POSTGRES_PORT=5432
+          SQL_ECHO=false
+          EOF
+          docker run -d --name db \
+            -e POSTGRES_USER=postgres -e POSTGRES_PASSWORD="$clave" -e POSTGRES_DB=overture_mdp \
+            -p 5432:5432 "$POSTGRES_IMAGE"
+          for _ in $(seq 1 60); do
+            if docker exec db pg_isready -U postgres -d overture_mdp >/dev/null 2>&1; then
+              echo "Postgres listo."
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "::error::Postgres no arranco"
+          docker logs db
+          exit 1
+
+      - name: Procesar el bbox
+        run: python process_area.py --bbox="$BBOX" --output=results
+
+      - name: Logs de Postgres
+        if: failure()
+        run: docker logs --tail 200 db
+
+      - name: Guardar el resultado
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.NOMBRE_ARTIFACT }}
+          path: results/
+          if-no-files-found: warn
+          retention-days: 7

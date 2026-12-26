@@ -14,7 +14,7 @@ sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "../.
 
 import duckdb
 
-import config
+import area
 
 GBA_S3_PATH = "s3://us-west-2.opendata.source.coop/tge-labs/globalbuildingatlas-lod1/*.parquet"
 
@@ -28,7 +28,7 @@ def conectar_duckdb():
 
 
 def main():
-    bbox = config.BBOX
+    bbox = area.actual().bbox.como_dict()
     print("=" * 64)
     print("Distribucion de altura GBA - Mar del Plata")
     print("=" * 64)

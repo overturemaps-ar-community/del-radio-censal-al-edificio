@@ -1,6 +1,10 @@
 // Visor de "Del radio censal al edificio".
 // Lee las capas en PMTiles de data/ (generadas con `make web`) y las dibuja con
 // MapLibre. No usa ningun servidor propio: es un sitio estatico.
+//
+// ?datos=<carpeta> lee los datos de otra carpeta o URL (por ejemplo el
+// resultado de process_area.py: ?datos=/results/<slug>/web/, con
+// scripts/servir_web.py). Si resumen.json trae un bbox, el mapa abre ahi.
 
 import {
   Map, Popup, NavigationControl, ScaleControl, AttributionControl, addProtocol,
@@ -46,24 +50,47 @@ $('link-licencias').href = `${REPO}/blob/main/DATA_LICENSE.md`;
 
 const protocolo = new pmtiles.Protocol();
 addProtocol('pmtiles', protocolo.tile);
-const fuente = (nombre) => `pmtiles://${new URL(`data/${nombre}.pmtiles`, location.href).href}`;
+const DATOS = new URL(new URLSearchParams(location.search).get('datos') ?? 'data/', location.href);
+if (!DATOS.pathname.endsWith('/')) DATOS.pathname += '/';
+const datos = (ruta) => new URL(ruta, DATOS).href;
+const fuente = (nombre) => `pmtiles://${datos(`${nombre}.pmtiles`)}`;
 
 // ---------------------------------------------------------------- datos
 let catalogo, resumen;
 try {
   [catalogo, resumen] = await Promise.all([
-    fetch('data/variables.json').then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); }),
-    fetch('data/resumen.json').then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); }),
+    fetch(datos('variables.json')).then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); }),
+    fetch(datos('resumen.json')).then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); }),
   ]);
 } catch (err) {
-  $('leyendas').innerHTML = '<p class="aviso">No se encontraron los datos del visor en <code>web/data/</code>. Generarlos con <code>make web</code>.</p>';
+  // La ruta sale de la URL (?datos=): va como texto, nunca como HTML.
+  const aviso = document.createElement('p');
+  aviso.className = 'aviso';
+  aviso.textContent = `No se encontraron los datos del visor en ${DATOS.href}. Generarlos con make web o process_area.py.`;
+  $('leyendas').replaceChildren(aviso);
   throw err;
 }
 
+// Un resultado de process_area.py trae el lugar: reemplaza el texto de Mar del
+// Plata de index.html (los datos de la v1.0 no lo traen y queda como esta).
+if (resumen.lugar) {
+  $('subtitulo').textContent = `Población de ${resumen.lugar} estimada por edificio y por celda H3, en el área elegida.`;
+  document.title = `Del radio censal al edificio — ${resumen.lugar}`;
+}
+
 $('resumen').textContent =
-  `${nf.format(resumen.poblacion)} habitantes del Censo 2022 repartidos en ` +
+  (resumen.bbox
+    ? `${nf.format(resumen.poblacion)} habitantes estimados dentro del área elegida, repartidos en `
+    : `${nf.format(resumen.poblacion)} habitantes del Censo 2022 repartidos en `) +
   `${nf.format(resumen.edificios_con_pob)} edificios y ${nf.format(resumen.celdas_con_pob)} celdas H3 de resolución 10. ` +
   `Edificios y lugares: Overture ${resumen.overture}.`;
+
+// Capas que trae este resultado: un area sin lugares (o sin edificios) no
+// tiene ese PMTiles. Los datos de la v1.0 no traen la lista: estan todas.
+const CAPAS_DATOS = resumen.capas ?? ['radios', 'celdas', 'celdas_censal', 'edificios', 'pois'];
+const hayCapa = (nombre) => CAPAS_DATOS.includes(nombre);
+if (!hayCapa('pois')) $('ver-pois').disabled = true;
+if (!hayCapa('edificios')) $('ver-edificios').disabled = true;
 
 const variables = new globalThis.Map();
 for (const v of catalogo.porcentajes) variables.set(v.col, { ...v, tipo: 'pct' });
@@ -126,11 +153,11 @@ const valoresCache = new globalThis.Map();
 
 async function cargarVariable(col) {
   if (!indiceCeldas) {
-    indiceCeldas = await fetch('data/celdas_indice.json').then((r) => r.json());
+    indiceCeldas = await fetch(datos('celdas_indice.json')).then((r) => r.json());
     indiceCeldas.forEach((h3, i) => posicionCelda.set(h3, i));
   }
   if (!valoresCache.has(col)) {
-    valoresCache.set(col, await fetch(`data/valores/${col}.json`).then((r) => r.json()));
+    valoresCache.set(col, await fetch(datos(`valores/${col}.json`)).then((r) => r.json()));
   }
   const vals = valoresCache.get(col);
   for (let i = 0; i < indiceCeldas.length; i += 1) {
@@ -172,6 +199,7 @@ const map = new Map({
   style: await cargarEstilo($('mapa-base').value),
   center: [-57.58, -38.0],
   zoom: 11.3,
+  ...(resumen.bbox && !location.hash ? { bounds: resumen.bbox, fitBoundsOptions: { padding: 30 } } : {}),
   hash: true,
   attributionControl: false,
 });
@@ -208,8 +236,8 @@ function agregarCapas() {
   map.addSource('radios', { type: 'vector', url: fuente('radios') });
   map.addSource('celdas', { type: 'vector', url: fuente('celdas'), promoteId: 'h3' });
   map.addSource('celdas_censal', { type: 'vector', url: fuente('celdas_censal'), promoteId: 'h3' });
-  map.addSource('edificios', { type: 'vector', url: fuente('edificios') });
-  map.addSource('pois', { type: 'vector', url: fuente('pois') });
+  if (hayCapa('edificios')) map.addSource('edificios', { type: 'vector', url: fuente('edificios') });
+  if (hayCapa('pois')) map.addSource('pois', { type: 'vector', url: fuente('pois') });
 
   const relleno = (id, source) => map.addLayer({ id, type: 'fill', source, 'source-layer': source,
     paint: { 'fill-color': colorDensidad(), 'fill-opacity': opacidadDatos() } }, primeraEtiqueta);
@@ -224,7 +252,7 @@ function agregarCapas() {
   resaltado('censal-activa', 'celdas_censal');
   map.addLayer({ id: 'radio-activo', type: 'line', source: 'radios', 'source-layer': 'radios',
     paint: { 'line-color': '#191919', 'line-width': 3 }, filter: ['==', ['get', 'radio'], ''] });
-  map.addLayer({ id: 'edificios-3d', type: 'fill-extrusion', source: 'edificios', 'source-layer': 'edificios', minzoom: 13,
+  if (hayCapa('edificios')) map.addLayer({ id: 'edificios-3d', type: 'fill-extrusion', source: 'edificios', 'source-layer': 'edificios', minzoom: 13,
     layout: { visibility: 'none' },
     paint: {
       'fill-extrusion-color': colorEdificios(),
@@ -233,7 +261,7 @@ function agregarCapas() {
         ['*', ['to-number', ['get', 'pisos'], 1], 3]],
       'fill-extrusion-opacity': 0.9,
     } });
-  map.addLayer({ id: 'pois', type: 'circle', source: 'pois', 'source-layer': 'pois', minzoom: 12,
+  if (hayCapa('pois')) map.addLayer({ id: 'pois', type: 'circle', source: 'pois', 'source-layer': 'pois', minzoom: 12,
     layout: { visibility: 'none' },
     paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 12, 2.5, 16, 5], 'circle-color': COLOR_POI,
       'circle-stroke-color': '#ffffff', 'circle-stroke-width': 1.5 } });
@@ -251,7 +279,7 @@ function capaActiva() {
 }
 
 async function aplicar() {
-  const vis = (id, on) => map.setLayoutProperty(id, 'visibility', on ? 'visible' : 'none');
+  const vis = (id, on) => map.getLayer(id) && map.setLayoutProperty(id, 'visibility', on ? 'visible' : 'none');
   const enCeldas = estado.modo === 'celdas' || estado.modo === 'variable';
   const edificios = $('ver-edificios').checked;
   vis('radios-fill', estado.modo === 'radios');
@@ -290,7 +318,7 @@ async function aplicar() {
   // tambien con los edificios en 3D.
   for (const id of ['radios-fill', 'celdas-fill', 'censal-fill']) map.setPaintProperty(id, 'fill-opacity', opacidadDatos());
   const grupo = $('grupo-poi').value;
-  map.setFilter('pois', grupo ? ['==', ['get', 'grupo'], grupo] : null);
+  if (map.getLayer('pois')) map.setFilter('pois', grupo ? ['==', ['get', 'grupo'], grupo] : null);
   dibujarLeyendas();
 }
 

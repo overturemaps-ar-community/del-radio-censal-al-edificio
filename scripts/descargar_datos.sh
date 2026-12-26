@@ -4,13 +4,15 @@
 # los deja en data/:
 #
 #   data/raw_indec/     shapefiles del INDEC recortados a General Pueyrredon
-#                       (ver scripts/recortar_indec.py)
+#                       (ver scripts/recortar_indec.py). Si ya esta el
+#                       GeoParquet nacional en data/indec/, no hacen falta.
 #   data/overture_raw/  edificios y lugares de Overture, release 2026-07-22.0
 #   data/gba_raw/       edificios con altura de GlobalBuildingAtlas
 #
-# Los parquet de Overture se guardan en el Release porque Overture mantiene
-# cada release en su bucket publico solo unos 60 dias: el 2026-07-22.0 ya no
-# se puede volver a descargar de la fuente. Licencias de cada fuente en
+# Los parquet de Overture del zip son los de la v1.0 (release 2026-07-22.0,
+# que ya no se puede volver a descargar de la fuente). El pipeline actual usa
+# config.OVERTURE_RELEASE: esos los baja etl/overture/download_overture.py, y
+# por eso no estan en la lista de archivos esperados de abajo. Licencias de cada fuente en
 # DATA_LICENSE.md.
 #
 # Si los archivos ya estan, no descarga nada. Verifica el SHA-256 del zip.
@@ -28,19 +30,15 @@ ZIP="datos_entrada_v1.0.zip"
 SHA256="9d27e3e99b38a73e3d8137ccc9446f91f50f2addd9e60c155c1e69b26b08c234"
 DATOS_URL="${DATOS_URL:-https://github.com/JoaquinDiLorenzo/del-radio-censal-al-edificio/releases/download/v1.0/$ZIP}"
 
-ESPERADOS=(
-  data/raw_indec/Provincias_2010/Provincias_2010.shp
-  data/raw_indec/Departamentos_2010/Departamentos_2010.shp
-  data/raw_indec/Censo2022/Censo2022.shp
-  data/raw_indec/IndicadoresHogares_2022/IndicadoresHogares_2022.shp
-  data/raw_indec/IndicadoresPersonas_2022/IndicadoresPersonas_2022.shp
-  data/raw_indec/UsoTransporte_2022/UsoTransporte_2022.shp
-  data/raw_indec/EstratificacionRadios_2022/EstratificacionRadios_2022.shp
-  data/raw_indec/EntornoUrbano_2022/EntornoUrbano_2022.shp
-  data/overture_raw/overture_buildings_mardelplata.parquet
-  data/overture_raw/overture_places_mardelplata.parquet
-  data/gba_raw/gba_buildings_mardelplata.parquet
-)
+INDEC=(Provincias_2010 Departamentos_2010 Censo2022 IndicadoresHogares_2022
+       IndicadoresPersonas_2022 UsoTransporte_2022 EstratificacionRadios_2022
+       EntornoUrbano_2022)
+
+ESPERADOS=(data/gba_raw/gba_buildings_mardelplata.parquet)
+for d in "${INDEC[@]}"; do
+  # El ETL lee data/indec/<d>.parquet si existe; si no, el shapefile.
+  [ -f "data/indec/$d.parquet" ] || ESPERADOS+=("data/raw_indec/$d/$d.shp")
+done
 
 FALTAN=0
 for f in "${ESPERADOS[@]}"; do

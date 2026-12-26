@@ -4,12 +4,13 @@
 
 PY ?= $(if $(wildcard venv/bin/python),venv/bin/python,python3)
 
-.PHONY: help up down datos pipeline build verify metricas web web-serve test lint clean
+.PHONY: help up down datos indec-nacional pipeline build verify metricas web web-serve test lint clean
 
 help:
 	@echo "make up        levanta Postgres + PostGIS + H3 (docker compose)"
 	@echo "make down      apaga la base (conserva los datos)"
 	@echo "make datos     baja los datos de entrada del Release si faltan"
+	@echo "make indec-nacional SRC=<carpeta>  shapefiles nacionales del INDEC -> data/indec/*.parquet"
 	@echo "make build     build completo desde cero: base, datos, ETL, pipeline, verificacion"
 	@echo "make pipeline  re-corre solo el pipeline sobre la base ya cargada"
 	@echo "make verify    chequea la base (scripts/verify.py)"
@@ -28,6 +29,10 @@ down:
 
 datos:
 	bash scripts/descargar_datos.sh
+
+indec-nacional:
+	@test -n "$(SRC)" || (echo "Falta SRC: make indec-nacional SRC=/ruta/a/los/shapefiles/nacionales"; exit 1)
+	$(PY) scripts/preparar_indec_nacional.py "$(SRC)"
 
 build:
 	PY=$(PY) bash scripts/build_all.sh

@@ -1,7 +1,13 @@
-"""Verifica que la base este completa y consistente antes de la charla.
+"""Verifica que la base este completa y consistente.
 
 Uso:
     python scripts/verify.py
+
+Con el area de Mar del Plata, los umbrales de CHECKS son los de su escala
+(1 departamento, mas de 500 radios, etc.). Con un area de bbox
+(AREA_ARCHIVO, ver area.py), checks_para() los cambia: departamentos y
+radios tienen que coincidir exacto con el area, y el resto solo tiene que no
+estar vacio. Los controles de invariantes (los "= 0") son los mismos.
 """
 
 import os
@@ -11,6 +17,7 @@ sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")
 
 from sqlalchemy import text
 
+import area
 import config
 from database.connection.database import get_engine
 from etl.h3.features_censo import COLUMNA_OVERRIDE
@@ -24,6 +31,24 @@ CHECKS = [
      "SELECT count(*) FROM demo.censo2022_radio", 500, ">"),
     ("Poblacion total",
      "SELECT COALESCE(SUM(p_total), 0) FROM demo.censo2022_radio", 100000, ">"),
+    # Cada radio con edificios reparte exactamente su poblacion del censo
+    # (tolerancia de medio habitante por redondeo). Los radios sin edificios
+    # aptos quedan en overture.radios_sin_edificios y el control de totales
+    # del pipeline los informa aparte.
+    ("Radios con poblacion repartida distinta del censo",
+     f"""SELECT count(*) FROM (
+            SELECT c.radio_geo_entity_id, c.p_total,
+                   COALESCE(SUM(d.poblacion_estimada), 0) AS repartida
+            FROM demo.censo2022_radio c
+            LEFT JOIN overture.poblacion_dasimetrica d
+                   ON d.radio_geo_entity_id = c.radio_geo_entity_id
+            WHERE c.year = {config.CENSO_YEAR}
+            GROUP BY c.radio_geo_entity_id, c.p_total
+        ) x
+        WHERE ABS(repartida - p_total) > 0.5
+          AND NOT EXISTS (
+              SELECT 1 FROM overture.radios_sin_edificios s
+              WHERE s.radio_geo_entity_id = x.radio_geo_entity_id)""", 0, "="),
     # Indicadores demograficos del Censo 2022 (aditivos, no los usa el
     # pipeline dasimetrico). Umbral bajo a proposito: lo que se verifica es que
     # el ETL corrio y la tabla no quedo vacia, no la cobertura exacta, que
@@ -135,18 +160,6 @@ CHECKS = [
      "SELECT count(*) FROM dim.poi_category", 600, ">"),
     ("dim.poi_category -- sin PKs duplicadas",
      "SELECT count(*) - count(DISTINCT category_primary) FROM dim.poi_category", 0, "="),
-    # Cobertura: toda categoria NO NULA presente en overture.places tiene que
-    # tener fila en dim.poi_category. Las categorias con category_primary
-    # NULL se excluyen a proposito (no pueden tener fila -- NULL no es una PK
-    # valida; ver el docstring de PoiCategory en database/models/dim.py,
-    # decision de integridad sobre asignacion total).
-    ("dim.poi_category -- cobertura completa de categorias reales (no nulas)",
-     """SELECT count(*) FROM (
-            SELECT DISTINCT p.category_primary
-            FROM overture.places p
-            LEFT JOIN dim.poi_category c ON c.category_primary = p.category_primary
-            WHERE p.category_primary IS NOT NULL AND c.category_primary IS NULL
-        ) faltantes""", 0, "="),
     # Mismo criterio de snapshot vigente 'overture' que
     # h3.cell_radio_share/feat.h3_pois -- feat.h3_buildings depende
     # exclusivamente de overture.buildings.
@@ -337,6 +350,55 @@ VISTAS = [
 # golpe la perdida subiera al 5%, esto fallaria).
 UMBRAL_CONSERVACION_MASA_PCT = 99.5
 
+# Checks que un area de bbox puede tener vacios con datos correctos: el INDEC
+# no publica transporte, estratificacion ni entorno para todos los radios, una
+# zona puede no tener lugares de Overture, y los marcos de la demo son de Mar
+# del Plata.
+PUEDEN_FALTAR_EN_BBOX = {
+    "Uso de transporte",
+    "Estratificacion socioeconomica",
+    "Entorno urbano",
+    "Overture places",
+    "feat.h3_pois -- filas (snapshot vigente 'overture')",
+    "Marcos de zonas demo",
+}
+
+
+def linea_conservacion(metodo: str, poblacion_grilla, poblacion_censo, no_asignada=0):
+    """(estado, texto, ok) de la conservacion de masa de un metodo.
+
+    El metodo por edificios se mide contra la poblacion de los radios que
+    tienen edificios aptos: la de los radios sin edificios no se puede
+    repartir por edificios. Los valores llegan de Postgres como Decimal o
+    float: se pasan todos a float antes de operar.
+    """
+    grilla, censo, sin_edificios = float(poblacion_grilla), float(poblacion_censo), float(no_asignada or 0)
+    base = censo - sin_edificios if metodo == "edificios" else censo
+    pct = 100.0 * grilla / base if base else 0.0
+    ok = pct >= UMBRAL_CONSERVACION_MASA_PCT
+    referencia = (f"{base:,.0f} censados en radios con edificios"
+                  if metodo == "edificios" and sin_edificios else f"{censo:,.0f} censados")
+    return ("OK " if ok else "FALLA"), f"{metodo:<14} {grilla:>12,.0f} hab ({pct:.2f}% de {referencia})", ok
+
+
+def checks_para(a) -> list:
+    """CHECKS con los umbrales del area `a` (ver el docstring del modulo)."""
+    if not a.radios:
+        return CHECKS
+    exactos = {
+        "Departamento cargado": len(a.departamentos),
+        "Radios censales": len(a.radios),
+        "Datos censales": len(a.radios),
+    }
+    salida = []
+    for nombre, sql, esperado, op in CHECKS:
+        if nombre in exactos:
+            esperado, op = exactos[nombre], "="
+        elif op == ">":
+            esperado = -1 if nombre in PUEDEN_FALTAR_EN_BBOX else 0
+        salida.append((nombre, sql, esperado, op))
+    return salida
+
 
 # Validacion formal de feat.h3_census (docs/METODOLOGIA.md, seccion 7).
 # Tolerancias:
@@ -482,7 +544,7 @@ def main():
     print("=" * 60)
 
     with engine.connect() as conn:
-        for nombre, sql, esperado, op in CHECKS:
+        for nombre, sql, esperado, op in checks_para(area.actual()):
             try:
                 valor = conn.execute(text(sql)).scalar() or 0
                 ok = valor > esperado if op == ">" else valor == esperado
@@ -493,6 +555,33 @@ def main():
             except Exception as e:
                 fallos += 1
                 print(f"  [FALLA] {nombre:<34} {type(e).__name__}")
+
+        # Categorias de overture.places sin clasificar en dim.poi_category.
+        # Aviso, no falla: un release nuevo de Overture puede traer
+        # taxonomias nuevas. Esos lugares se cuentan en poi_count_otros y no
+        # excluyen edificios; para clasificarlos, agregarlos a DECISIONES o a
+        # database/seeds/data/poi_category.json.
+        print("\n  Categorias de lugares sin clasificar (dim.poi_category):")
+        try:
+            sin_clasificar = conn.execute(text("""
+                SELECT p.category_primary, count(*) AS n
+                FROM overture.places p
+                LEFT JOIN dim.poi_category c ON c.category_primary = p.category_primary
+                WHERE p.category_primary IS NOT NULL AND c.category_primary IS NULL
+                GROUP BY 1 ORDER BY 2 DESC, 1
+            """)).all()
+            if not sin_clasificar:
+                print("  [OK ] todas las categorias estan clasificadas")
+            else:
+                total = sum(f.n for f in sin_clasificar)
+                print(f"  [AVISO] {len(sin_clasificar)} categorias ({total:,} lugares) sin clasificar; cuentan como 'otros':")
+                for f in sin_clasificar[:30]:
+                    print(f"          {f.category_primary:<45} {f.n:>6,}")
+                if len(sin_clasificar) > 30:
+                    print(f"          ... y {len(sin_clasificar) - 30} mas")
+        except Exception as e:
+            fallos += 1
+            print(f"  [FALLA] {type(e).__name__}: {e}")
 
         print("\n  Vistas para QGIS:")
         for vista in VISTAS:
@@ -570,14 +659,22 @@ def main():
                 """)).all()
                 metodos_esperados = {"edificios", "areal_censal"}
                 metodos_encontrados = {f.metodo for f in filas_metodo}
+                # Un radio con poblacion y sin edificios aptos (zona rural sin
+                # mapear) no puede repartirse por edificios: el pipeline la
+                # informa como "poblacion no asignada". El metodo por edificios
+                # se mide contra el resto, y esa poblacion va como aviso.
+                no_asignada = conn.execute(text(
+                    "SELECT COALESCE(SUM(poblacion_no_asignada), 0) FROM overture.radios_sin_edificios"
+                )).scalar() or 0
+                if no_asignada:
+                    print(f"  [AVISO] {int(no_asignada):,} hab en radios sin edificios aptos: "
+                          f"no se reparten por edificios (overture.radios_sin_edificios)")
                 for f in filas_metodo:
-                    pct = 100.0 * f.poblacion_total / poblacion_censo
-                    ok = pct >= UMBRAL_CONSERVACION_MASA_PCT
+                    estado, linea, ok = linea_conservacion(
+                        f.metodo, f.poblacion_total, poblacion_censo, no_asignada)
                     if not ok:
                         fallos += 1
-                    estado = "OK " if ok else "FALLA"
-                    print(f"  [{estado}] {f.metodo:<14} {f.poblacion_total:>12,.0f} hab "
-                          f"({pct:.2f}% de {poblacion_censo:,} censados)")
+                    print(f"  [{estado}] {linea}")
                 faltantes_metodo = metodos_esperados - metodos_encontrados
                 if faltantes_metodo:
                     fallos += 1
@@ -592,15 +689,15 @@ def main():
             fallos += 1
             print(f"  [FALLA] validacion de feat.h3_census: {type(e).__name__}: {e}")
 
-        # Casos de demo: fuente unica de verdad es config.MARCOS_ZONAS_DEMO.
-        print("\n  Casos de la demo (config.MARCOS_ZONAS_DEMO):")
+        # Casos de demo: fuente unica de verdad es area.actual().marcos_zonas_demo.
+        print("\n  Casos de la demo (Area.marcos_zonas_demo en area.py):")
         try:
             filas = conn.execute(text("""
                 SELECT demo_label, radio_code, poblacion, superficie_km2
                 FROM overture.v_marcos_zonas_demo
                 ORDER BY demo_label
             """)).all()
-            etiquetas_config = {etiqueta for etiqueta, _ in config.MARCOS_ZONAS_DEMO}
+            etiquetas_config = {etiqueta for etiqueta, _ in area.actual().marcos_zonas_demo}
             etiquetas_db = {f.demo_label for f in filas}
             for f in filas:
                 print(f"  [OK ] {f.demo_label}: radio {f.radio_code}, "

@@ -13,7 +13,7 @@ Dos grupos de tablas:
 
 Todas se vinculan a `geo.geo_entity` (tipo RADIO_CENSAL) por
 `radio_geo_entity_id`, y todas quedan acotadas al departamento configurado en
-`config.DEPARTAMENTO_CODIGO` (los shapefiles de INDEC son nacionales; los
+`Area.departamento_codigo` de area.py (los shapefiles de INDEC son nacionales; los
 loaders filtran antes de insertar).
 
 Los nombres de columna siguen a los campos de los shapefiles de INDEC, en

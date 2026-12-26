@@ -1,7 +1,7 @@
 """Carga los indicadores de entorno urbano del Censo 2022 (INDEC) por radio censal.
 
 Destino: demo.censo2022_entorno_urbano_radio.
-Fuente:  data/raw_indec/EntornoUrbano_2022/EntornoUrbano_2022.shp
+Fuente:  EntornoUrbano_2022 de INDEC (data/indec/EntornoUrbano_2022.parquet o data/raw_indec/)
 
 Infraestructura del entorno del hogar: transporte publico cercano, pavimento,
 alumbrado, telefono publico y recoleccion de residuos. No crea entidades
@@ -22,7 +22,7 @@ sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "../.
 from database.models.demo import Censo2022EntornoUrbanoRadio
 from etl.indec.common_radios import cargar_indicadores_por_radio, entero
 
-SHAPEFILE = "EntornoUrbano_2022/EntornoUrbano_2022.shp"
+DATASET = "entorno"  # ver etl/indec/fuente.py
 
 
 def mapear_fila(fila):
@@ -40,7 +40,7 @@ def mapear_fila(fila):
 
 def main():
     cargar_indicadores_por_radio(
-        shapefile_relativo=SHAPEFILE,
+        dataset=DATASET,
         modelo=Censo2022EntornoUrbanoRadio,
         mapear_fila=mapear_fila,
         source_system="INDEC Censo 2022 Entorno Urbano",

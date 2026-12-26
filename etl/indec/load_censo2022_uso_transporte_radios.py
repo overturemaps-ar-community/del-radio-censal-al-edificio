@@ -1,7 +1,7 @@
 """Carga el uso de transporte publico del Censo 2022 (INDEC) por radio censal.
 
 Destino: demo.censo2022_transporte_radio.
-Fuente:  data/raw_indec/UsoTransporte_2022/UsoTransporte_2022.shp
+Fuente:  UsoTransporte_2022 de INDEC (data/indec/UsoTransporte_2022.parquet o data/raw_indec/)
 
 Solo se persisten los totales de uso diario (USOS_TREN / USOS_COLEC /
 USOS_SUBTE), no las columnas parciales con sufijos.
@@ -20,7 +20,7 @@ sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "../.
 from database.models.demo import Censo2022TransporteRadio
 from etl.indec.common_radios import cargar_indicadores_por_radio, entero
 
-SHAPEFILE = "UsoTransporte_2022/UsoTransporte_2022.shp"
+DATASET = "transporte"  # ver etl/indec/fuente.py
 
 
 def mapear_fila(fila):
@@ -34,7 +34,7 @@ def mapear_fila(fila):
 
 def main():
     cargar_indicadores_por_radio(
-        shapefile_relativo=SHAPEFILE,
+        dataset=DATASET,
         modelo=Censo2022TransporteRadio,
         mapear_fila=mapear_fila,
         source_system="INDEC Censo 2022 Transporte",

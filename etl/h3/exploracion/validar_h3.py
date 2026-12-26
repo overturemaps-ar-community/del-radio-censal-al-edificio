@@ -24,11 +24,12 @@ sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "../.
 
 from sqlalchemy import text
 
+import area
 import config
 from database.connection.database import get_engine
 
 
-# Punto de prueba fijo dentro del bbox de Mar del Plata (config.BBOX).
+# Punto de prueba fijo dentro del bbox de Mar del Plata (area.actual().bbox.como_dict()).
 PUNTO_PRUEBA_LON = -57.55
 PUNTO_PRUEBA_LAT = -38.0
 
@@ -80,11 +81,12 @@ def generar_celdas_temp(conn):
     # para poder juzgar a ojo si el conteo de celdas es razonable.
     area_depto = conn.execute(
         text(
-            "SELECT round((ST_Area(ST_Transform(geom, 32721)) / 1e6)::numeric, 1) AS km2 "
+            "SELECT round((ST_Area(ST_Transform(geom, :srid_metrico)) / 1e6)::numeric, 1) AS km2 "
             "FROM geo.geo_entity WHERE type_id = 3"
-        )
+        ),
+        {"srid_metrico": area.actual().epsg_metrico},
     ).one()
-    print(f"  Area real del departamento (ST_Area, UTM 21S): {area_depto.km2:,} km2")
+    print(f"  Area real del departamento (ST_Area, {area.actual().crs_metrico}): {area_depto.km2:,} km2")
     print("  (154.041 celdas x ~0.015 km2/celda ~= area cubierta por la grilla;")
     print("  comparar contra el area real de arriba si el conteo parece raro.)")
 

@@ -12,13 +12,14 @@ sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "../.
 
 from sqlalchemy import text
 
+import area
 import config
 from database.connection.database import get_engine
 
 
 QUERY = """
 WITH areas AS (
-    SELECT ST_Area(ST_Transform(geom, 32721)) AS area_m2
+    SELECT ST_Area(ST_Transform(geom, :srid_metrico)) AS area_m2
     FROM overture.buildings
 )
 SELECT
@@ -37,7 +38,7 @@ FROM areas;
 
 TRAMOS = """
 WITH areas AS (
-    SELECT ST_Area(ST_Transform(geom, 32721)) AS area_m2
+    SELECT ST_Area(ST_Transform(geom, :srid_metrico)) AS area_m2
     FROM overture.buildings
 )
 SELECT
@@ -63,10 +64,10 @@ def main():
     engine = get_engine()
     with engine.connect() as conn:
         print("=" * 60)
-        print(f"Distribucion de area de footprint - {config.DEPARTAMENTO_NOMBRE}")
+        print(f"Distribucion de area de footprint - {area.actual().departamento_nombre}")
         print("=" * 60)
 
-        row = conn.execute(text(QUERY)).one()
+        row = conn.execute(text(QUERY), {"srid_metrico": area.actual().epsg_metrico}).one()
         print(f"\nTotal de edificios: {row.total:,}")
         print(f"  minimo   {row.minimo:>12} m2")
         print(f"  p01      {row.p01:>12} m2")
@@ -79,7 +80,7 @@ def main():
         print(f"  maximo   {row.maximo:>12} m2")
 
         print("\nPor tramos:")
-        for t in conn.execute(text(TRAMOS)).all():
+        for t in conn.execute(text(TRAMOS), {"srid_metrico": area.actual().epsg_metrico}).all():
             print(f"  {t.tramo:<22} {t.edificios:>8,}  ({t.porcentaje:>5}%)")
 
         print("\nUmbrales actuales en config.py:")

@@ -19,7 +19,7 @@ sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "../.
 
 from sqlalchemy import text
 
-import config
+import area
 from database.connection.database import get_engine
 
 
@@ -46,8 +46,8 @@ agregado AS (
 SELECT
     g.gba_id,
     CASE WHEN a.union_overture IS NULL THEN NULL ELSE true END AS tiene_overlap,
-    ST_Area(ST_Transform(ST_Intersection(g.geom, a.union_overture), 32721))
-        / NULLIF(ST_Area(ST_Transform(g.geom, 32721)), 0) AS cobertura
+    ST_Area(ST_Transform(ST_Intersection(g.geom, a.union_overture), :srid_metrico))
+        / NULLIF(ST_Area(ST_Transform(g.geom, :srid_metrico)), 0) AS cobertura
 FROM gba.buildings g
 LEFT JOIN agregado a ON a.gba_id = g.gba_id;
 
@@ -113,13 +113,13 @@ def main():
     engine = get_engine()
 
     print("=" * 70)
-    print(f"Cobertura agregada Overture x GBA - {config.DEPARTAMENTO_NOMBRE}")
+    print(f"Cobertura agregada Overture x GBA - {area.actual().departamento_nombre}")
     print("=" * 70)
     print("\nConstruyendo cobertura (ST_Intersects + ST_Union + interseccion)...")
     print("puede tardar unos minutos.")
 
     with engine.begin() as conn:
-        conn.execute(text(BUILD_COVERAGE_TABLE))
+        conn.execute(text(BUILD_COVERAGE_TABLE), {"srid_metrico": area.actual().epsg_metrico})
 
         resumen = conn.execute(text(RESUMEN_GENERAL)).one()
         print(f"\nTotal edificios GBA:                    {resumen.total_gba:,}")

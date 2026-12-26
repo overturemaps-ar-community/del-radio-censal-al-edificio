@@ -31,6 +31,38 @@ casi siempre alcanza con las **tablas de salida**.
 Los radios de transporte, estratificación y entorno urbano no cubren todo el
 partido (70,7 % y 75,9 % de los radios): ver [`LIMITACIONES.md`](LIMITACIONES.md).
 
+## Datos del INDEC
+
+El ETL (`etl/indec/`) lee cada dataset a través de `etl/indec/fuente.py`, de
+uno de estos dos lugares:
+
+1. **`data/indec/<Dataset>.parquet`**: GeoParquet nacional, que se genera una
+   vez con `make indec-nacional SRC=<carpeta con los shapefiles nacionales>`.
+   Cada archivo trae la columna `dpto` (o `prov`) y está ordenado por ella, así
+   que leer un departamento no recorre el país. Los indicadores van sin
+   geometría, y el censo lleva la columna `bbox` de GeoParquet 1.1.
+2. **`data/raw_indec/<Dataset>/<Dataset>.shp`**: los shapefiles recortados a
+   General Pueyrredon del Release v1.0. Se usan solo si falta el parquet.
+
+Los dos dan las mismas filas y columnas. El departamento de un radio es su
+`CODDPTO` del censo, no los primeros dígitos del `REDCODE` (no coinciden en un
+radio de Santiago del Estero).
+
+| Dataset | Filas | Con `REDCODE` del censo 2022 |
+|---|---:|---:|
+| `Censo2022` | 66.422 radios, 45.618.787 habitantes | — |
+| `IndicadoresHogares_2022`, `IndicadoresPersonas_2022` | 66.422 | 66.420 |
+| `UsoTransporte_2022` | 22.835 | 16.591 |
+| `EstratificacionRadios_2022` | 52.374 | 42.523 |
+| `EntornoUrbano_2022` | 52.276 | 42.444 |
+| `Departamentos_2010` | 527 | — |
+| `Provincias_2010` | 24 | — |
+
+`Departamentos_2010.parquet` trae los 527 departamentos con radios en 2022.
+509 conservan la geometría de 2010. Los 18 que no existían con ese código (las
+15 comunas de CABA, renumeradas; Chascomús y Lezama; Río Grande, Tolhuin y
+Ushuaia) se arman uniendo sus radios, y lo indica la columna `fuente`.
+
 ## Vistas del proyecto QGIS
 
 `qgis/proyecto.qgz` lee `overture.v_coropleta_radios`,

@@ -1,10 +1,14 @@
 """Configuracion central del proyecto: rutas, alcance geografico y parametros del pipeline Overture/GBA."""
 
+import os
 import pathlib
 
 PROJECT_ROOT = pathlib.Path(__file__).parent
 DATA_DIR = PROJECT_ROOT / "data"
 INDEC_DIR = DATA_DIR / "raw_indec"
+# GeoParquet nacional del INDEC (scripts/preparar_indec_nacional.py). Si esta,
+# el ETL lo usa en lugar de los shapefiles de raw_indec/.
+INDEC_PARQUET_DIR = DATA_DIR / "indec"
 OVERTURE_DIR = DATA_DIR / "overture_raw"
 STATIC_DIR = DATA_DIR / "static"
 
@@ -14,31 +18,24 @@ def indec_path(filename: str) -> pathlib.Path:
     return INDEC_DIR / filename
 
 
-# Alcance geografico: General Pueyrredon (Mar del Plata)
-PROVINCIA_CODIGO = "06"
-PROVINCIA_NOMBRE = "Buenos Aires"
+# Alcance geografico: vive en area.py (bbox, provincia/departamento, proyeccion
+# metrica, nombres de archivos y radios de la demo). Este archivo queda solo
+# con los parametros del metodo, que no dependen de la zona procesada.
 
-DEPARTAMENTO_CODIGO = "06357"
-DEPARTAMENTO_NOMBRE = "General Pueyrredon"
-
-# Bounding box del partido en EPSG:4326, usado para acotar la descarga de Overture/GBA.
-BBOX = {
-    "xmin": -58.04637869376885,
-    "ymin": -38.244060972932175,
-    "xmax": -57.51739899926547,
-    "ymax": -37.70039941258891,
-}
-
-CRS_METRICO = "EPSG:32721"       # UTM 21S, para areas en m2
 CRS_GEOGRAFICO = "EPSG:4326"
 
 
 # Overture Maps
-OVERTURE_RELEASE = "2026-07-22.0"
+# Release vigente (esquema v2.1.0). Overture borra cada release de su bucket
+# publico a los ~60 dias (este, hacia mediados de febrero de 2027): guardar
+# una copia de los parquet descargados. La v1.0 del proyecto uso 2026-07-22.0,
+# que todavia traia categories.primary; desde 2026-09-23.0 la clasificacion
+# de los lugares es taxonomy.primary (ver database/seeds/construir_poi_category.py).
+OVERTURE_RELEASE = "2026-12-16.0"
 OVERTURE_S3_BASE = f"s3://overturemaps-us-west-2/release/{OVERTURE_RELEASE}"
 
-BUILDINGS_PARQUET = OVERTURE_DIR / "overture_buildings_mardelplata.parquet"
-PLACES_PARQUET = OVERTURE_DIR / "overture_places_mardelplata.parquet"
+# Los parquet descargados se nombran por area: ver Area.buildings_parquet /
+# places_parquet / gba_parquet en area.py.
 
 
 # GlobalBuildingAtlas (GBA): altura de edificios estimada por satelite. Fuente secundaria y
@@ -49,7 +46,11 @@ PLACES_PARQUET = OVERTURE_DIR / "overture_places_mardelplata.parquet"
 # con los defaults (pisos_estimados=1 para todo edificio). Requiere que
 # etl/gba/download_gba.py + etl/gba/load_gba.py ya hayan corrido (build_all.sh lo hace
 # automaticamente si USAR_GBA=True).
-USAR_GBA = True
+#
+# La variable de entorno USAR_GBA=false lo apaga sin tocar este archivo: es lo
+# que usa la entrada use_gba de .github/workflows/process-area.yml. Sin la
+# variable, queda activado.
+USAR_GBA = os.environ.get("USAR_GBA", "true").strip().lower() not in ("0", "false", "no")
 
 GBA_DIR = DATA_DIR / "gba_raw"
 
@@ -123,14 +124,8 @@ PESO_REDISTRIBUCION = "area_x_pisos"
 CENSO_YEAR = 2022
 
 
-# Radios marcados como "marcos de zonas demo" en QGIS (overture.v_marcos_zonas_demo,
-# etl/overture/07_marcos_zonas_demo.sql). Reemplaza la capa memory que se armaba a
-# mano en QGIS: esa no persistia datos en el .qgz y se perdia al reabrir el proyecto.
-# Unica fuente de verdad para estos radios -- si cambian, solo se toca aca.
-MARCOS_ZONAS_DEMO = [
-    ("Demo 1", "063579203"),
-    ("Demo 2", "063574603"),  # centro: mezcla de torres y casas en el mismo radio
-]
+# Los radios de la demo (overture.v_marcos_zonas_demo) dependen del area: ver
+# Area.marcos_zonas_demo en area.py.
 
 
 # Parametros H3 (docs/METODOLOGIA.md, seccion 5).
@@ -160,6 +155,9 @@ H3_RESOLUCIONES_ROLLUP = [9, 8, 7]
 #   "departamento"      -- todas las celdas que intersectan la geometria
 #                          administrativa cargada (alcance actual, Mar del
 #                          Plata: 154.041 celdas en res 10).
+#   "radios"            -- celdas de los radios cargados. Lo elige solo
+#                          Area.cobertura_h3 cuando el area es un bbox
+#                          (process_area.py): no hace falta tocarlo aca.
 #   "con_datos"         -- solo celdas con edificios o POIs (escala nacional).
 #   "con_datos+corona"  -- lo anterior + h3_grid_disk(k) alrededor (negativos
 #                          para ML).
@@ -170,4 +168,38 @@ H3_COBERTURA = "departamento"
 # k (numero de anillos) para el modo "con_datos+corona". Sin efecto mientras
 # H3_COBERTURA no sea ese modo.
 H3_CORONA_K = 2
+
+# Modo "radios": cuanto se ensancha cada radio antes de generar sus celdas,
+# para que entren las del borde con el centro afuera (ver
+# etl/h3/01_generar_celdas.sql). Tiene que superar el circunradio de una celda
+# de H3_RESOLUCION_BASE (~76 m en res 10).
+H3_MARGEN_RADIOS_M = 150.0
+
+# ---------------------------------------------------------------------------
+# Procesamiento por bbox (process_area.py, seleccion_area.py)
+# ---------------------------------------------------------------------------
+# Topes provisorios hasta medir en la etapa 6 del roadmap. Los de area efectiva
+# y edificios equivalen a lo ya probado con el partido de General Pueyrredon
+# (1.460 km2 y 474.521 edificios).
+MAX_AREA_PEDIDA_KM2 = 100.0
+MAX_AREA_EFECTIVA_KM2 = 1500.0
+MAX_EDIFICIOS = 500_000
+
+# Se toman los radios que tocan el bbox ensanchado en este margen. 200 m es
+# mas que el diametro de una celda H3 de resolucion 10 (~150 m): asi entran
+# todos los radios que tocan alguna celda del borde del bbox.
+MARGEN_RADIOS_M = 200.0
+
+# Margen alrededor de los radios elegidos para descargar edificios y lugares:
+# los que estan sobre el borde de un radio no quedan afuera.
+MARGEN_DESCARGA_M = 100.0
+
+# Envolvente de la Argentina continental, Tierra del Fuego y Malvinas (grados).
+ARGENTINA_BBOX = (-73.6, -55.1, -53.6, -21.7)
+
+# Release de datos con el censo nacional en GeoParquet (etapa 3).
+INDEC_RELEASE_URL = (
+    "https://github.com/overturemaps-ar-community/del-radio-censal-al-edificio/"
+    "releases/download/indec-censo2022-v1"
+)
 

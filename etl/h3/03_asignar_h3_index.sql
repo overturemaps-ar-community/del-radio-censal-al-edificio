@@ -30,7 +30,7 @@
 -- tiene fila en h3.cell:
 --   1. Edificios con punto_representativo FUERA del poligono real del
 --      departamento -- existen en overture.buildings porque la descarga de
---      Overture usa config.BBOX, un rectangulo estrictamente mas grande que
+--      Overture usa el bbox del area (area.py), un rectangulo estrictamente mas grande que
 --      la forma real e irregular del partido (verificado: 19.328 casos).
 --   2. Edificios DENTRO del departamento pero en una celda cuyo centro cae
 --      justo afuera del poligono por el efecto de borde de la contencion

@@ -54,9 +54,14 @@ WITH base AS (
     -- unica vez -- todo lo que sigue parte de esta misma base, para no
     -- correr el riesgo de que dos sub-consultas resuelvan el snapshot
     -- vigente en instantes distintos si meta.snapshot cambiara entre medio.
-    SELECT hp.h3_index, hp.n, c.grupo, c.subgrupo
+    --
+    -- LEFT JOIN + 'otros': una categoria que todavia no esta en
+    -- dim.poi_category (un release nuevo de Overture puede traer
+    -- taxonomias nuevas) se cuenta en poi_count_otros en lugar de perderse.
+    -- scripts/verify.py lista esas categorias para clasificarlas.
+    SELECT hp.h3_index, hp.n, COALESCE(c.grupo, 'otros') AS grupo, c.subgrupo
     FROM feat.h3_pois hp
-    JOIN dim.poi_category c ON c.category_primary = hp.category_primary
+    LEFT JOIN dim.poi_category c ON c.category_primary = hp.category_primary
     WHERE hp.snapshot_id = (
         SELECT id FROM meta.snapshot WHERE dataset = 'overture' AND es_actual
     )

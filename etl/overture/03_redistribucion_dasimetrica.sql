@@ -118,7 +118,7 @@ SELECT
     r.id   AS radio_geo_entity_id,
     r.code AS radio_code,
     c.p_total AS poblacion_no_asignada,
-    ST_Area(ST_Transform(r.geom, 32721)) / 1000000.0 AS superficie_km2
+    ST_Area(ST_Transform(r.geom, :srid_metrico)) / 1000000.0 AS superficie_km2
 FROM geo.geo_entity r
 JOIN demo.censo2022_radio c ON c.radio_geo_entity_id = r.id
                             AND c.year = :censo_year

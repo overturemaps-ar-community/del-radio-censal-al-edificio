@@ -43,7 +43,7 @@ def test_census_variable_columnas_del_modelo():
 
 def test_poi_category_completo_y_respeta_checks():
     filas = leer_json("poi_category.json")
-    assert len(filas) == 713
+    assert len(filas) == 746
     claves = [f["category_primary"] for f in filas]
     assert len(set(claves)) == len(claves)
     usos = _valores_permitidos(PoiCategory, "ck_poi_category_uso_dasimetrico")
@@ -52,3 +52,31 @@ def test_poi_category_completo_y_respeta_checks():
     columnas = {c.name for c in PoiCategory.__table__.columns}
     for f in filas:
         assert set(f) <= columnas, set(f) - columnas
+
+
+def test_poi_category_se_reconstruye_igual_desde_las_equivalencias():
+    """poi_category.json es exactamente lo que genera construir_poi_category.py
+    a partir de la tabla de equivalencias: nadie lo edito a mano sin
+    actualizar el script (o al reves)."""
+    from database.seeds import construir_poi_category as c
+
+    generado = c.construir(leer_json(c.EQUIVALENCIAS.name))
+    actual = leer_json("poi_category.json")
+    assert [dict(f) for f in actual] == generado
+
+
+def test_poi_category_conserva_las_exclusiones_de_la_v1():
+    """Toda taxonomia cuya categoria vieja excluia edificios en la v1.0 sigue
+    excluyendolos, salvo las decididas explicitamente (grocery_store)."""
+    from database.seeds import construir_poi_category as c
+
+    catalogo = {f["category_primary"]: f for f in leer_json("poi_category.json")}
+    for eq in leer_json(c.EQUIVALENCIAS.name):
+        t = eq["taxonomy_primary"]
+        if eq["uso_dasimetrico"] and t not in c.DECISIONES:
+            assert catalogo[t]["uso_dasimetrico"] == eq["uso_dasimetrico"], (t, eq)
+    assert catalogo["grocery_store"]["uso_dasimetrico"] is None
+    assert catalogo["religious_organization"]["uso_dasimetrico"] == "institucional_duro"
+    assert {"motorcycle_dealer", "motorcycle_repair", "motorsports_store"} <= {
+        t for t, f in catalogo.items() if f["subgrupo"] == "motos"
+    }

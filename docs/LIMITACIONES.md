@@ -39,7 +39,7 @@ saber es si el reparto **dentro** del radio es el correcto.
 | Fuente | Momento que describe |
 |---|---|
 | Censo 2022 (INDEC) | Población de mayo de 2022 |
-| Overture Maps, release `2026-07-22.0` | Edificios y lugares a mediados de 2026 |
+| Overture Maps, release `2026-12-16.0` | Edificios y lugares a fines de 2026 |
 | GlobalBuildingAtlas | Alturas y edificios con datos hasta 2019 ([Popular Science](https://www.popsci.com/science/map-every-building-in-world/)) |
 
 La población de 2022 se reparte sobre edificios de 2026: un edificio
@@ -103,6 +103,15 @@ indique uso no residencial. Las reglas y su auditoría están en
   celda y su población no entra en ninguna. La grilla por edificios
   conserva 660.324,94 de 660.569 habitantes (99,96 %); la grilla censal,
   659.076,03 (99,77 %).
+- **Áreas pedidas por bbox.** Con `process_area.py`, la grilla cubre todas
+  las celdas que tocan los radios elegidos (no solo las de centro adentro), así
+  que la grilla por edificios conserva el 100 %. La grilla censal puede dar
+  algo más del 100 %: reparte con el área real de la celda H3 sobre el área
+  del radio medida en UTM, y UTM achica las áreas más cuanto más lejos está la
+  zona del meridiano central de su huso (100,01 % en el centro de Mar del
+  Plata, a 0,5°; 100,13 % en Córdoba Capital, a 1,2°). Un radio con población y sin
+  edificios aptos (zona rural sin mapear) no se reparte por edificios: queda
+  en `overture.radios_sin_edificios` y `verify.py` lo informa como aviso.
 
 ## 6. Variables del censo por celda
 
@@ -120,6 +129,10 @@ variable del radio con el mismo peso que la población.
   socioeconómica y entorno urbano (823 de 1.084, 75,9 %). Las celdas de esos
   radios reportan su cobertura en `cobertura_transporte`,
   `cobertura_estratificacion` y `cobertura_entorno`.
+  En el país, esos datasets traen 6.244 (transporte) y unos 9.850
+  (estratificación y entorno) códigos de radio que no están en el censo 2022,
+  y quedan sin cargar; afuera de los grandes aglomerados, transporte casi no
+  tiene datos. Ver [`DATOS.md`](DATOS.md).
 - **Conservación por variable.** Cada variable conserva entre el 99,27 % y el
   99,99 % de su total del partido (la que menos, `t_bus_est`), por los mismos
   bordes de la sección 5.
@@ -138,9 +151,16 @@ con densidad (habitantes por km², usando `h3.cell.area_m2`), no con conteos.
 
 ## 8. Reproducibilidad y versiones
 
-- El release `2026-07-22.0` de Overture ya no se puede volver a bajar de la
-  fuente: se conserva en el Release v1.0 del repo. Pasar a otro release cambia
-  edificios y lugares, y por lo tanto todas las cifras.
+- Overture conserva cada release en su bucket público unos 60 días. El
+  `2026-07-22.0` de la v1.0 se conserva en el Release v1.0 del repo; el
+  vigente (`2026-12-16.0`) también hay que guardarlo antes de que expire.
+  Pasar a otro release cambia edificios y lugares, y por lo tanto todas las
+  cifras.
+- Desde el release `2026-09-23.0`, los lugares se clasifican con
+  `taxonomy.primary` en lugar de `categories.primary`. Las categorías nuevas
+  que traiga un release y no estén en `dim.poi_category` cuentan como
+  "otros", no excluyen edificios, y `make verify` las lista para
+  clasificarlas.
 - Cambiar un umbral de `config.py` también cambia las cifras: después de
   re-correr el pipeline, `make metricas` regenera `docs/METRICAS.md` y su diff
   muestra el efecto.

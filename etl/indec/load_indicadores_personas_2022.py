@@ -1,7 +1,7 @@
 """Carga los indicadores de personas del Censo 2022 (INDEC) por radio censal.
 
 Destino: demo.censo2022_indicadores_personas_radio.
-Fuente:  data/raw_indec/IndicadoresPersonas_2022/IndicadoresPersonas_2022.shp
+Fuente:  IndicadoresPersonas_2022 de INDEC (data/indec/IndicadoresPersonas_2022.parquet o data/raw_indec/)
 
 Formato "ancho": una fila por radio, con los cortes por sexo como columnas
 (P_ total, M_ mujeres, V_ varones). No crea entidades geograficas: se vincula
@@ -21,7 +21,7 @@ sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "../.
 from database.models.demo import Censo2022IndicadoresPersonasRadio
 from etl.indec.common_radios import cargar_indicadores_por_radio, entero
 
-SHAPEFILE = "IndicadoresPersonas_2022/IndicadoresPersonas_2022.shp"
+DATASET = "personas"  # ver etl/indec/fuente.py
 
 
 def mapear_fila(fila):
@@ -106,7 +106,7 @@ def mapear_fila(fila):
 
 def main():
     cargar_indicadores_por_radio(
-        shapefile_relativo=SHAPEFILE,
+        dataset=DATASET,
         modelo=Censo2022IndicadoresPersonasRadio,
         mapear_fila=mapear_fila,
         source_system="INDEC Censo 2022 Personas",

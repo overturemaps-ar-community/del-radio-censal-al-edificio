@@ -3,7 +3,8 @@
 ## Estructura
 
 ```
-config.py            Parametros: area, release de Overture, umbrales, USAR_GBA, H3
+config.py            Parametros del metodo: release de Overture, umbrales, USAR_GBA, H3
+area.py              Zona procesada: bbox, departamento, proyeccion UTM, archivos, radios demo
 Makefile             Comandos (make sin argumentos los lista)
 docker/              Imagen de Postgres 18 + PostGIS 3.6 + h3-pg
 database/            Modelos SQLAlchemy, init_db.py y catalogos dim.* (seeds/data/*.json)
@@ -14,7 +15,7 @@ etl/
   */exploracion/     Scripts de calibracion (no son parte del pipeline)
   run_pipeline.py    Corre todos los SQL en orden
 scripts/             build_all.sh, verify.py, metricas.py, export_web.py, servir_web.py,
-                     descargar_datos.sh, recortar_indec.py
+                     descargar_datos.sh, preparar_indec_nacional.py, recortar_indec.py
 tests/               pytest (los marcados db usan la base)
 web/                 Visor estatico (MapLibre y PMTiles en vendor/)
 qgis/                Proyecto QGIS
@@ -31,6 +32,94 @@ qgis/                Proyecto QGIS
 | `make test` / `make lint` | Tests y ruff (la CI corre los que no usan la base) |
 | `make web` / `make web-serve` | Exporta el visor a `web/data/` y lo sirve en `localhost:8000` |
 | `make up` / `make down` / `make clean` | Levanta, apaga o borra la base |
+
+## Procesar un bbox (en construcción, etapa 4)
+
+```bash
+make up
+venv/bin/python process_area.py --bbox="-57.56,-38.01,-57.53,-37.99"
+venv/bin/python process_area.py --bbox="-57.56,-38.01,-57.53,-37.99" --solo-area
+```
+
+El bbox va con `=` y entre comillas: si no, el signo menos se confunde con una
+opción.
+
+1. **Área efectiva** (`seleccion_area.py`). Valida el bbox: dentro de la
+   Argentina y hasta `config.MAX_AREA_PEDIDA_KM2`. Elige los radios censales
+   que tocan el bbox ensanchado en `config.MARGEN_RADIOS_M` (200 m, más que una
+   celda H3). El área efectiva son esos radios completos, hasta
+   `config.MAX_AREA_EFECTIVA_KM2`. El bbox de descarga los cubre con
+   `config.MARGEN_DESCARGA_M` de margen. Con `--solo-area` termina acá.
+2. **Base propia**, `radio_bbox_<slug>`, en el mismo Postgres del `.env`. Si
+   ya existe se corta; `--rehacer` la borra y empieza de cero. Nunca toca otra
+   base.
+3. **Los mismos scripts que `build_all.sh`**, con `AREA_ARCHIVO` y
+   `POSTGRES_DB` apuntando a la corrida: INDEC (solo los radios elegidos),
+   Overture (con el tope `config.MAX_EDIFICIOS`), GBA, el pipeline y
+   `verify.py`.
+
+   Antes del primer paso SQL, `etl/overture/00_recortar_a_radios.sql`
+   descarta los edificios y lugares descargados que no tocan los radios
+   elegidos más `config.POI_MATCH_TOLERANCE_M` (8 m): el rectángulo de
+   descarga es más grande que los radios.
+4. **Visor** (`scripts/export_web.py --salida results/<slug>/web`): celdas,
+   edificios y lugares que tocan el bbox pedido, y los radios completos que lo
+   tocan. Una capa vacía no genera PMTiles. Hace falta tippecanoe; sin él,
+   `--sin-web`.
+
+Deja en `results/<slug>/`: `area.json`, `seleccion.json`, `corrida.log`,
+`tiempos.json` (duración de cada paso, aunque falle), `resumen.json`, `web/`
+y, al final de todo, `manifest.json` con cada archivo, su tamaño y su
+SHA-256: si existe, el resultado está completo. Los parquet descargados llevan
+el slug en el nombre y se reutilizan si se pide el mismo bbox.
+
+Para verlo: `make web-serve` y abrir
+`http://localhost:8000/?datos=/results/<slug>/web/`. Con `?datos=` el visor
+lee de esa carpeta y abre en el bbox.
+
+Con un área de bbox, la grilla H3 sale de los radios elegidos (modo `radios`
+de `etl/h3/01_generar_celdas.sql`), ensanchados `config.H3_MARGEN_RADIOS_M`
+para que entren las celdas del borde. `verify.py` exige que departamentos y
+radios coincidan con el área, y que cada radio reparta exactamente su
+población del censo.
+
+Si falta el censo nacional en `data/indec/`, se baja del Release
+`indec-censo2022-v1` y se verifica cada archivo con el SHA-256 fijado en
+`etl/indec/fuente.py`.
+
+Para borrar la base de una corrida:
+`docker compose exec db dropdb -U postgres radio_bbox_<slug>`.
+
+## Procesar un bbox en GitHub Actions (etapa 5)
+
+`.github/workflows/process-area.yml` corre lo mismo en la nube. Se lanza desde
+**Actions > Process area > Run workflow**, eligiendo la rama, o con:
+
+```bash
+gh workflow run process-area.yml --ref feature/procesar-bbox \
+  -f bbox="-57.56,-38.01,-57.53,-37.99" -f use_gba=true -f job_id=prueba-1
+```
+
+GitHub solo muestra el botón si el workflow ya existe en `main`; después usa
+la versión de la rama elegida.
+
+Entradas: `bbox` (obligatorio), `use_gba` (por defecto sí) y `job_id`
+(opcional, letras, números, `-` y `_`: nombra el artifact). Se pasan por
+variables de entorno y se validan antes de usarlas.
+
+La corrida:
+
+1. Compila tippecanoe (versión fija en el workflow) y la imagen de
+   `docker/Dockerfile`. Las dos quedan en la caché de Actions: la primera vez
+   tardan unos minutos, después segundos. La imagen no se publica.
+2. Levanta Postgres con una contraseña descartable y corre
+   `process_area.py`. El censo nacional se baja del Release.
+3. Sube `results/` como artifact `resultado-<job_id o número de corrida>`,
+   aunque falle, por 7 días. Tiempo máximo: 90 minutos.
+
+`USAR_GBA=false` en el entorno apaga GBA sin tocar `config.py` (es lo que hace
+`use_gba=false`); esa corrida usa su propia carpeta y base
+(`<slug>_sin_gba`).
 
 ## Orden del pipeline (`etl/run_pipeline.py`)
 
@@ -72,6 +161,9 @@ gh release upload v1.0 data/release/visor_datos_v1.0.zip --clobber
 gh workflow run pages.yml --ref main
 ```
 
-**Recortar de nuevo los shapefiles del INDEC.** Bajar los nacionales de
+**Datos nacionales del INDEC.** Bajar los shapefiles nacionales de
 [INDEC](https://www.indec.gob.ar/indec/web/Institucional-Indec-Codgeo) y correr
-`python scripts/recortar_indec.py <carpeta_nacional> data/raw_indec`.
+`make indec-nacional SRC=<carpeta_nacional>`: escribe el GeoParquet en
+`data/indec/`, que el ETL usa en lugar de `data/raw_indec/` (ver
+[`DATOS.md`](DATOS.md)). Para rehacer los shapefiles recortados del Release
+v1.0: `python scripts/recortar_indec.py <carpeta_nacional> data/raw_indec`.

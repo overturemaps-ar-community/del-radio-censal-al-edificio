@@ -6,8 +6,8 @@ SELECT
     r.id                                                  AS radio_geo_entity_id,
     r.code                                                AS radio_code,
     c.p_total                                             AS poblacion,
-    ST_Area(ST_Transform(r.geom, 32721)) / 1000000.0      AS superficie_km2,
-    c.p_total / NULLIF(ST_Area(ST_Transform(r.geom, 32721)) / 1000000.0, 0)
+    ST_Area(ST_Transform(r.geom, :srid_metrico)) / 1000000.0      AS superficie_km2,
+    c.p_total / NULLIF(ST_Area(ST_Transform(r.geom, :srid_metrico)) / 1000000.0, 0)
                                                           AS densidad_hab_km2,
     r.geom
 FROM geo.geo_entity r

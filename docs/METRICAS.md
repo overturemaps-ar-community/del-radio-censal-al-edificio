@@ -2,7 +2,7 @@
 
 Generado por `scripts/metricas.py` (`make metricas`) a partir de la base. No editar a mano.
 
-Snapshots vigentes: `censo2022` censo2022; `gba` GlobalBuildingAtlas LoD1 (Taylor Geospatial / Source Cooperative), descarga ago-2026; `overture` 2026-07-22.0.
+Snapshots vigentes: `censo2022` censo2022; `gba` GlobalBuildingAtlas LoD1 (Taylor Geospatial / Source Cooperative), descarga ago-2026; `overture` 2026-12-16.0.
 
 ## Censo 2022
 
@@ -16,27 +16,27 @@ Snapshots vigentes: `censo2022` censo2022; `gba` GlobalBuildingAtlas LoD1 (Taylo
 
 | Métrica | Valor |
 |---|---:|
-| Edificios totales (Overture + faltantes de GBA) | 474.521 |
-| Edificios de Overture | 424.199 |
-| Edificios agregados desde GBA | 50.322 |
-| Edificios con altura de GBA | 464.267 |
-| Edificios aptos (residenciales presuntos) | 444.647 |
-| Edificios con población asignada | 427.603 |
+| Edificios totales (Overture + faltantes de GBA) | 474.384 |
+| Edificios de Overture | 424.046 |
+| Edificios agregados desde GBA | 50.338 |
+| Edificios con altura de GBA | 464.065 |
+| Edificios aptos (residenciales presuntos) | 443.809 |
+| Edificios con población asignada | 426.734 |
 | Población redistribuida en edificios | 660.569,00 |
 
 ## Auditoría del filtro
 
 | Métrica | Valor |
 |---|---:|
-| Edificios con área < 12 m² | 17.075 |
-| Edificios con área > 500 m² | 6.429 |
-| Galpones recuperados por altura (> 500 m², 3+ pisos) | 1.117 |
-| Galpones recuperados que terminan aptos | 1.008 |
-| Edificios con POI institucional duro | 2.191 |
-| Edificios con POI de comercio de planta baja | 1.434 |
-| … de esos, con más de 2 pisos (se conservan) | 350 |
-| Aptos antes de la regla de comercio genérico de 1 piso | 449.058 |
-| Excluidos por la regla de comercio genérico de 1 piso | 4.411 |
+| Edificios con área < 12 m² | 17.066 |
+| Edificios con área > 500 m² | 6.452 |
+| Galpones recuperados por altura (> 500 m², 3+ pisos) | 1.115 |
+| Galpones recuperados que terminan aptos | 995 |
+| Edificios con POI institucional duro | 2.346 |
+| Edificios con POI de comercio de planta baja | 1.663 |
+| … de esos, con más de 2 pisos (se conservan) | 444 |
+| Aptos antes de la regla de comercio genérico de 1 piso | 448.644 |
+| Excluidos por la regla de comercio genérico de 1 piso | 4.835 |
 
 ## Grilla H3 (res 10)
 
@@ -47,8 +47,8 @@ Snapshots vigentes: `censo2022` censo2022; `gba` GlobalBuildingAtlas LoD1 (Taylo
 | Área mínima de celda (m²) | 9.380 |
 | Área máxima de celda (m²) | 9.562 |
 | Pares de vecinos (k = 0, 1, 2) | 2.908.213 |
-| Celdas con población (método por edificios) | 25.083 |
-| Población en la grilla (método por edificios) | 660.324,94 |
+| Celdas con población (método por edificios) | 25.079 |
+| Población en la grilla (método por edificios) | 660.333,14 |
 | Conservación de masa, método por edificios (%) | 99,96 % |
 | Celdas con población (método censal) | 153.859 |
 | Población en la grilla (método censal) | 659.076,03 |
@@ -59,9 +59,9 @@ Snapshots vigentes: `censo2022` censo2022; `gba` GlobalBuildingAtlas LoD1 (Taylo
 | Métrica | Valor |
 |---|---:|
 | Variables censales estimadas por celda | 98 |
-| Celdas en feat.h3_census | 25.083 |
-| POIs agregados en feat.h3_pois | 18.617 |
-| Celdas en mart.h3_features | 26.924 |
+| Celdas en feat.h3_census | 25.079 |
+| POIs agregados en feat.h3_pois | 20.507 |
+| Celdas en mart.h3_features | 26.927 |
 
 ## Cobertura de indicadores (radios con dato)
 

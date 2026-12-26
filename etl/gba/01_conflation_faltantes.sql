@@ -49,8 +49,8 @@ agregado AS (
 SELECT
     g.gba_id,
     (a.union_overture IS NOT NULL) AS tiene_overlap,
-    ST_Area(ST_Transform(ST_Intersection(g.geom, a.union_overture), 32721))
-        / NULLIF(ST_Area(ST_Transform(g.geom, 32721)), 0) AS cobertura
+    ST_Area(ST_Transform(ST_Intersection(g.geom, a.union_overture), :srid_metrico))
+        / NULLIF(ST_Area(ST_Transform(g.geom, :srid_metrico)), 0) AS cobertura
 FROM gba.buildings g
 LEFT JOIN agregado a ON a.gba_id = g.gba_id;
 
